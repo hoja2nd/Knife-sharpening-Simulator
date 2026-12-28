@@ -44,7 +44,7 @@ func check_stroke(outcome: String, stop := false):
 	var start_cycles = cycles
 	click(root.get_visible_rect().size*0.5)
 	assert(app.action == "stroke" and app.ui.work_button.disabled)
-	assert(app.ui.banner.text == "연마 중")
+	assert(app.ui.work_button.text == "연마 중")
 	await process_frame
 	burst()
 	assert(app.action == "stroke" and k.strokes == start)
@@ -107,6 +107,8 @@ func run():
 	assert(app.mode == "work")
 	var k = model.active()
 	var before = model.value(k)
+	click(Vector2(85,85))
+	assert(app.action.is_empty())
 	await check_stroke("success")
 	await check_stroke("success")
 	assert(cycles == 2 and k.strokes == 2)
@@ -134,8 +136,8 @@ func run():
 		await wait_for_action()
 	assert(model.reward(job)>=85)
 	var cash = model.state.cash
-	app.open_menu(3)
-	app.ui.settle(1)
+	app.ui.return_job()
+	assert(app.mode == "walk")
 	assert(model.state.cash >= cash+85 and model.state.completed == 1)
 	assert(model.points() >= 1)
 	app.open_menu(5)
@@ -166,11 +168,11 @@ func run():
 	key(KEY_SPACE)
 	await wait_for_action()
 	assert(model.state.materials[0] == 0)
+	assert(app.ui.cut_button.disabled)
 	assert(app.result == "깔끔한 절단" or app.result == "거친 절단")
 	app.open_menu(8)
 	app.ui.buy("materials",1)
-	app.focus(true)
-	app.ui.select_sample(1)
+	assert(app.mode == "cut" and app.selected_sample == 1)
 	var sharp = k.sharp
 	key(KEY_SPACE)
 	await wait_for_action()
@@ -284,4 +286,3 @@ func test_risk():
 		var bought = m.new_knife(i,20)
 		assert(m.value(bought) < m.spec(bought).price)
 	print("Loss, streak, breakage, sharpness cap and stacked probability passed")
-

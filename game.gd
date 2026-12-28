@@ -24,6 +24,7 @@ var test_mode := false
 
 func _ready():
 	get_tree().auto_accept_quit = false
+	get_window().min_size = Vector2i(800,450)
 	test_mode = OS.get_cmdline_user_args().has("test")
 	if not test_mode:
 		game.load_game()
@@ -57,7 +58,7 @@ func play(id: String):
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		close_game()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "walk":
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "walk" and not test_mode:
 		open_menu(-1)
 
 func close_game():
@@ -118,11 +119,11 @@ func focus(cutting: bool):
 	mode = "cut" if cutting else "work"
 	station_id = 6 if cutting else 0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	camera.fov = 49
+	camera.fov = 42
 	var stand = stations[station_id]
-	camera.position = stand.to_global(Vector3(0,1.91,1.08))
-	camera.look_at(stand.to_global(Vector3(0,1.17,0)))
-	show_tool(game.spec(game.active()),DATA.stones[game.state.stone].color,cutting,false)
+	camera.position = stand.to_global(Vector3(-0.075,1.54,0.51) if not cutting else Vector3(-0.04,1.57,0.59))
+	camera.look_at(stand.to_global(Vector3(-0.021,1.1,0) if not cutting else Vector3(-0.025,1.14,0)))
+	show_tool(game.spec(game.active()),DATA.stones[game.state.stone].color,cutting)
 	if cutting:
 		sample(selected_sample)
 	else:
@@ -136,6 +137,8 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if mode == "walk":
 			open_menu(-1)
+		elif mode == "menu" and station_id in [7,8]:
+			focus(station_id == 8)
 		else:
 			leave()
 		get_viewport().set_input_as_handled()
@@ -210,11 +213,11 @@ func request_action():
 		play("stroke")
 	elif mode == "cut" and game.state.materials[selected_sample] > 0:
 		sample(selected_sample)
-		tool.position = Vector3(0,1.39,0.11)
+		tool.position = Vector3(0,1.26,0.065)
 		tool.rotation = Vector3(0.95,0,-0.12)
-		cut_height = 1.09
+		cut_height = 1.065
 		if game.active().sharp < DATA.materials[selected_sample].need:
-			cut_height += [0.005,0.1,0.2,0.1][selected_sample]
+			cut_height += [0.005,0.05,0.1,0.05][selected_sample]
 		action = "cut"
 		progress = 0
 		ui.busy(true)
@@ -226,27 +229,36 @@ func animate(dt: float):
 	progress = minf(1,progress+dt/duration)
 	if action == "stroke":
 		var offset = sin(progress*TAU)
-		tool.position = Vector3(0.1*offset,1.168,-0.09*offset)
-		tool.rotation.y = 0.04*offset
-		tool.rotation.x = 0.35
+		tool.position = Vector3(0.054*offset,1.106,-0.036*offset)
+		tool.rotation.y = 0.11*offset
+		tool.rotation.x = 0.38
+		stone_wash.scale.z = 1.0 + 0.16*absf(offset)
+	elif action == "success":
+		tool.rotation.x = 0.38+sin(progress*PI)*0.12
+		tool.position.y = 1.106+0.005*sin(progress*PI)
 	elif action == "cut":
-		tool.position = Vector3(0.06*progress,lerpf(1.39,cut_height,progress),0.11*(1-progress)-0.025)
+		tool.position = Vector3(0.033*progress,lerpf(1.26,cut_height,progress),0.065*(1-progress)-0.018)
 		tool.rotation.z = -0.12*(1-progress)
 	elif action == "miss":
 		tool.rotation.y = 0.38*sin(progress*PI)
-		tool.position.y = 1.165+0.09*sin(progress*PI)
+		tool.position.y = 1.106+0.051*sin(progress*PI)
+		tool.rotation.z = -0.17*sin(progress*PI)
 	elif action == "broken":
 		var fragment = tool.get_node("Blade")
 		fragment.rotation.y = -0.68*progress
-		fragment.position.z = -0.085*progress
+		fragment.position.z = -0.053*progress
+		fragment.rotation.x = progress*0.25
 	elif action == "split":
 		for i in 2:
 			var half = test_item.get_child(i)
-			half.position.z += (1 if i else -1)*dt*(0.38 if result == "깔끔한 절단" else 0.13)
-			if result == "거친 절단":
+			half.position.z += (1 if i else -1)*dt*(0.18 if result == "깔끔한 절단" else 0.085)
+			if result == "거친 절단" or selected_sample == 2:
 				half.rotation.x = (1 if i else -1)*progress*0.35
+		tool.position.y = cut_height+0.13*progress
+		tool.position.z = -0.018-0.11*progress
+		tool.position.x = 0.033-0.046*progress
 	elif action == "bounce":
-		tool.position.y = lerpf(cut_height,1.39,progress)
+		tool.position.y = lerpf(cut_height,1.26,progress)
 		test_item.rotation.y = sin(progress*PI)*0.15
 	if progress < 1:
 		return
@@ -279,7 +291,7 @@ func resolve_stroke():
 	save()
 	feedback = 0.25
 	ui.focus()
-	ui.flash.color = Color("7fffc518" if success else "ff664134")
+	ui.flash.color = Color("7fffc509" if success else "ff66411e")
 
 func resolve_cut():
 	var cut = game.cut(game.active(),selected_sample)
@@ -296,4 +308,3 @@ func reset_game():
 	apply_settings()
 	spawn()
 	show_walk()
-
