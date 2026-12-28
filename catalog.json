@@ -5,7 +5,7 @@
     {"name":"산토쿠","metal":"VG-10","price":380,"top":2100,"max":120,"difficulty":6,"unlock":40,"shape":"santoku","handle":"bf8749"},
     {"name":"셰프 나이프","metal":"독일 합금강","price":880,"top":5500,"max":130,"difficulty":9,"unlock":90,"shape":"chef","handle":"262d32"},
     {"name":"야나기바","metal":"백지강","price":1850,"top":13400,"max":145,"difficulty":12,"unlock":165,"shape":"yanagi","handle":"7d3a30"},
-    {"name":"월광","metal":"다마스쿠스강","price":4200,"top":36000,"max":160,"difficulty":16,"unlock":280,"shape":"moon","handle":"183c48"}
+    {"name":"월광","metal":"다마스쿠스강","price":4200,"top":36000,"max":160,"difficulty":13,"unlock":280,"shape":"moon","handle":"183c48"}
   ],
   "stones": [
     {"name":"기본 숫돌","price":0,"gain":8,"bonus":0,"limit":100,"loss":6,"stress":1.0,"color":"497a74"},
@@ -27,8 +27,8 @@
     {"name":"미세 조정","effect":"refine","value":6,"desc":"날카로움 80% 이상 성공률 +6%p","needs":0,"cost":2},
     {"name":"긴 획","effect":"gain","value":2,"desc":"날카로움 상승 +2","needs":-1,"cost":1},
     {"name":"날 보호","effect":"loss","value":2,"desc":"실패 손실 −2","needs":2,"cost":2},
-    {"name":"충격 흡수","effect":"guard","value":25,"desc":"파손 확률 25% 감소","needs":-1,"cost":1},
-    {"name":"복원력","effect":"guard","value":20,"desc":"파손 확률 추가 20% 감소","needs":4,"cost":2},
+    {"name":"충격 흡수","effect":"guard","value":20,"desc":"파손 확률 20% 감소","needs":-1,"cost":1},
+    {"name":"복원력","effect":"guard","value":15,"desc":"파손 확률 추가 15% 감소","needs":4,"cost":2},
     {"name":"감정사","effect":"sale","value":12,"desc":"판매 시 연마 수익 +12%","needs":-1,"cost":1},
     {"name":"단골 관리","effect":"pay","value":20,"desc":"의뢰 보수 +20%","needs":6,"cost":2}
   ],
@@ -45,5 +45,5 @@
     {"name":"사과","price":12,"need":72,"wear":2},
     {"name":"밧줄","price":20,"need":95,"wear":3}
   ],
-  "rules":{"base":96,"curve":69,"min":12,"cap":98,"break_curve":9,"streak":[0,9,27,56,84],"value_curve":3,"xp_step":20,"job_xp":12,"slots":2}
+  "rules":{"base":96,"curve":65,"min":12,"cap":98,"break_curve":9,"streak":[0,9,27,56,84],"value_curve":3,"xp_step":20,"job_xp":12,"slots":2}
 }

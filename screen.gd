@@ -217,6 +217,7 @@ func focus():
 	var row = stack(bar,true,12)
 	var active = game.state.materials[app.selected_sample]>0 if cutting else game.prediction(k).ready
 	var go = button(row,"절삭  ·  Space" if cutting else "한 번 더 연마  ·  Space",app.request_action,active,true)
+	go.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if cutting:
 		controls.append(go)
@@ -227,7 +228,7 @@ func focus():
 		banner.text = app.result + "    " + app.detail
 		banner.add_theme_color_override("font_color",Color(RED if app.result in ["삐끗","칼 파손","미절단"] else MINT))
 	elif cutting:
-		banner.text = "재료를 선택한 후 칼을 클릭하세요"
+		banner.text = "재료를 선택한 후 칼을 클릭하세요" if active else "재료 구매 후 절삭할 수 있습니다"
 	else:
 		banner.text = "칼을 클릭해 연마하세요  ·  연속 클릭은 순서대로 처리됩니다"
 	if app.action:
@@ -285,6 +286,8 @@ func busy(on: bool):
 func pending(count: int):
 	if count > 1:
 		banner.text = "연마 중   ·   대기 %d회" % (count-1)
+	elif app.stopping:
+		banner.text = "현재 동작을 마치고 중단합니다"
 
 
 func menu(id: int):

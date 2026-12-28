@@ -8,8 +8,7 @@ const BLACK = "253235"
 const IVORY = "fff1d5"
 const TEAL = "21484c"
 const FLOOR = -0.025
-const WORK = Vector3(0,1.02,-2.65)
-const CUT = Vector3(4.83,1.04,-2.55)
+const DATA = preload("economy.gd").DATA
 const NAMES = ["연마 작업대","상점","개인 보관함","의뢰 게시판","칼 판매대","기술 · 토템","절삭 시험대"]
 const LOCATIONS = [
 	Vector3(0,1.15,-2.65),Vector3(-4.87,1.25,-2.55),Vector3(-4.88,1.12,1.65),
@@ -128,6 +127,8 @@ func lighting():
 	sunlight.light_color = Color("fff0d7")
 	sunlight.light_energy = 1.25
 	sunlight.shadow_enabled = true
+	sunlight.shadow_bias = 0.015
+	sunlight.shadow_normal_bias = 0.75
 	sunlight.directional_shadow_max_distance = 22
 	for x in [-3.0,0.0,3.0]:
 		for z in [-2.4,2.4]:
@@ -186,15 +187,43 @@ func window(wall: Node3D):
 	for i in 22:
 		var mountain = cyl(wall,Vector3(i*2-22,-1,-18-random.randf_range(1,8)),6,random.randf_range(7,17),"82a7ac",0)
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var haze = material("80a6b6" if i%2 else "93b8bf").duplicate()
+		haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mountain.material_override = haze
+	var greenery = []
+	for color in ["366864","4a8171","82a877"]:
+		var leaves = material(color).duplicate()
+		leaves.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		greenery.append(leaves)
 	for i in 35:
 		var tree = group(wall,Vector3(random.randf_range(-12,10),-0.2,-random.randf_range(3,13)))
 		cyl(tree,Vector3.UP,0.08,3,DARK)
 		for j in 3:
-			cyl(tree,Vector3(0,1.1+j*0.9,0),1.3-j*0.24,2.6,["396761","437a60","7e9c68"][i%3],0)
+			var branch = cyl(tree,Vector3(0,0.94+j*0.78,0),1.15-j*0.23,1.97,DARK,0)
+			branch.material_override = greenery[i%3]
+			branch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func contact(parent: Node3D, pos: Vector3, width: float, depth: float):
+	var shadow = PlaneMesh.new()
+	shadow.size = Vector2(width,depth)
+	var fade = StandardMaterial3D.new()
+	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var gradient = Gradient.new()
+	gradient.colors = PackedColorArray([Color("10202262"),Color.TRANSPARENT])
+	gradient.offsets = PackedFloat32Array([0.45,1])
+	var tex = GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5,0.5)
+	tex.fill_to = Vector2(1,0.5)
+	fade.albedo_texture = tex
+	mesh(parent,shadow,pos,fade).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func plant(parent: Node3D,pos: Vector3, size: float):
 	var pot = group(parent,pos)
 	pot.scale = Vector3.ONE * size
+	contact(pot,Vector3.UP*0.016,0.85,0.85)
 	cyl(pot,Vector3(0,0.22,0),0.18,0.44,"b75436",0.26)
 	cyl(pot,Vector3(0,0.43,0),0.29,0.08,"d8814e")
 	for i in 15:
@@ -203,6 +232,7 @@ func plant(parent: Node3D,pos: Vector3, size: float):
 		ball(stem,Vector3(0,0.42,0),Vector3(0.23,random.randf_range(0.62,1.15),0.075),["63954c","83a04b","3b764b"][i%3])
 
 func table(parent: Node3D, width: float, depth: float):
+	contact(parent,Vector3.UP*0.021,width*1.5,depth*1.8)
 	for x in [-1,1]:
 		for z in [-1,1]:
 			box(parent,Vector3(x*(width/2-0.1),0.46,z*(depth/2-0.1)),Vector3(0.115,0.92,0.115),DARK,"wood")
@@ -240,9 +270,13 @@ func setup():
 		if id > 0:
 			signboard(station,id,Vector3(0,2.64,-0.75 if id != 3 and id != 5 else 0))
 	var bench = stations[0]
+	for x in [-0.86,0.86]:
+		box(bench,Vector3(x,3.42,-0.35),Vector3(0.02,1.14,0.02),DARK)
+	signboard(bench,0,Vector3(0,2.86,-0.35))
 	box(bench,Vector3(0,1.012,0),Vector3(1.38,0.025,0.95),BLACK,"grit")
 	box(bench,Vector3(0,1.052,0),Vector3(0.66,0.056,0.31),DARK,"wood")
 	stone = box(bench,Vector3(0,1.118,0),Vector3(0.55,0.076,0.23),"507873","grit")
+	contact(bench,Vector3(0,1.157,0),0.48,0.18)
 	for x in [-0.29,0.29]:
 		box(bench,Vector3(x,1.09,0),Vector3(0.028,0.04,0.26),BRASS)
 	cyl(bench,Vector3(0.95,1.1,-0.16),0.22,0.2,STEEL,0.25,0.6)
@@ -259,12 +293,12 @@ func setup():
 func decorate():
 	var shop = stations[1]
 	for i in 6:
-		var knife = blade(shop,preload("economy.gd").DATA.knives[i])
+		var knife = blade(shop,DATA.knives[i])
 		knife.position = Vector3(i*0.37-0.92,1.08,0)
 		knife.rotation.y = PI/2
 		box(shop,Vector3(knife.position.x,1.02,0),Vector3(0.21,0.04,0.7),BLACK)
 	for i in 5:
-		box(shop,Vector3(i*0.44-0.88,1.6,-0.58),Vector3(0.34,0.095,0.22),preload("economy.gd").DATA.stones[i].color,"grit")
+		box(shop,Vector3(i*0.44-0.88,1.6,-0.58),Vector3(0.34,0.095,0.22),DATA.stones[i].color,"grit")
 	box(shop,Vector3(0,1.5,-0.65),Vector3(2.5,0.1,0.45),OAK,"wood")
 	var chest = stations[2]
 	box(chest,Vector3(0,1.27,0),Vector3(2.24,0.53,0.85),DARK,"wood")
@@ -281,7 +315,7 @@ func decorate():
 		note.rotation.z = random.randf_range(-0.07,0.07)
 		box(note,Vector3.ZERO,Vector3(0.52,0.53,0.012),IVORY)
 		ball(note,Vector3(0,0.22,0.02),Vector3.ONE*0.054,"c64730")
-		letter(note,Vector3(0,0.09,0.02),preload("economy.gd").DATA.jobs[i].client,0.077,BLACK)
+		letter(note,Vector3(0,0.09,0.02),DATA.jobs[i].client,0.077,BLACK)
 		for j in 4:
 			box(note,Vector3(0,-0.02-j*0.05,0.012),Vector3(0.35,0.012,0.005),"aa9476")
 	var sale = stations[4]
@@ -295,7 +329,7 @@ func decorate():
 		cyl(figure,Vector3(0,0.05,0),0.15,0.1,DARK)
 		cyl(figure,Vector3(0,0.23,0),0.07,0.26,BRASS,0.12)
 		ball(figure,Vector3(0,0.39,0),Vector3.ONE*0.24,["a8c2b2","709b52","d4633c","966948","4d92a0"][i])
-		letter(figure,Vector3(0,0.39,0.12),preload("economy.gd").DATA.totems[i].name,0.095)
+		letter(figure,Vector3(0,0.39,0.12),DATA.totems[i].name,0.095)
 	box(stations[6],Vector3(0,1.02,0),Vector3(1.3,0.045,0.8),"cda66b","wood")
 	for x in [-0.55,0.55]:
 		box(stations[6],Vector3(x,1.047,0),Vector3(0.012,0.005,0.72),DARK)
@@ -305,12 +339,12 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 	var knife = group(parent,Vector3.ZERO)
 	var length = {"nakiri":0.39,"petty":0.28,"santoku":0.4,"chef":0.46,"yanagi":0.56,"moon":0.49}[kind.shape]
 	var width = 0.055 if kind.shape in ["petty","yanagi"] else 0.094
-	var tip = 0.15 if kind.shape == "nakiri" else 0.93
+	var tip = {"nakiri":0.81,"petty":0.28,"santoku":0.52,"chef":0.08,"yanagi":0.04,"moon":0.19}[kind.shape]
 	var end = 0.99 if kind.shape == "nakiri" else 0.79
 	var curve = 0.03 if kind.shape == "nakiri" else 0.12
 	var profile = [
 		Vector3(0,0,-0.5), Vector3(0.65,0,-0.5), Vector3(end,0,-0.48),
-		Vector3(1,0,tip-0.5), Vector3(0.84,0,0.47-curve), Vector3(0.48,0,0.48),
+		Vector3(1,0,tip-0.5), Vector3(0.98 if kind.shape == "nakiri" else 0.84,0,0.47-curve), Vector3(0.48,0,0.48),
 		Vector3(0,0,0.5)]
 	var steel = SurfaceTool.new()
 	steel.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -335,8 +369,8 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 	var polish = StandardMaterial3D.new()
 	polish.vertex_color_use_as_albedo = true
 	polish.cull_mode = BaseMaterial3D.CULL_DISABLED
-	polish.metallic = 0.62
-	polish.roughness = 0.26
+	polish.metallic = 0.55
+	polish.roughness = 0.42
 	var blade_mesh = mesh(knife,steel.commit(),Vector3(-length/2,0,0),polish)
 	blade_mesh.name = "Blade"
 	var grip = group(knife,Vector3(-length/2,0,-0.009))
@@ -355,7 +389,7 @@ func show_tool(kind: Dictionary, stone_color: String, cutting: bool, broken: boo
 	stone.material_override = material(stone_color,0,"grit")
 	tool = blade(stations[6 if cutting else 0],kind)
 	tool.position = Vector3(0,1.39,0.11) if cutting else Vector3(0,1.165,0)
-	tool.rotation.x = 0 if cutting else 0.35
+	tool.rotation.x = 0.95 if cutting else 0.35
 	if broken:
 		tool.get_node("Blade").rotation.y = -0.68
 		tool.get_node("Blade").position.z -= 0.085

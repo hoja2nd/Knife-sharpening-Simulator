@@ -3,7 +3,6 @@ extends "res://workshop.gd"
 const Economy = preload("res://economy.gd")
 const Screen = preload("res://screen.gd")
 const Effects = preload("res://effects.gd")
-const DATA = Economy.DATA
 var game = Economy.new()
 var ui = Screen.new()
 var sounds = Effects.new()
@@ -12,6 +11,7 @@ var station_id := -1
 var target := -1
 var saved_camera: Transform3D
 var selected_sample := 0
+var cut_height := 0.0
 var queue := 0
 var action := ""
 var progress := 0.0
@@ -52,7 +52,8 @@ func save():
 		ui.notify("저장 실패 · 저장 공간을 확인하세요")
 
 func play(id: String):
-	sounds.sound(id,game.state.volume)
+	if not test_mode:
+		sounds.sound(id,game.state.volume)
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -72,10 +73,13 @@ func show_walk():
 	if not test_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	ui.walk()
+	move_player(0)
 
 func leave():
 	if action:
 		stopping = true
+		queue = mini(queue,1)
+		ui.pending(queue)
 		return
 	if mode == "work" or mode == "cut":
 		camera.transform = saved_camera
@@ -209,6 +213,10 @@ func request_action():
 	elif mode == "cut" and action.is_empty() and game.state.materials[selected_sample] > 0:
 		sample(selected_sample)
 		tool.position = Vector3(0,1.39,0.11)
+		tool.rotation = Vector3(0.95,0,-0.12)
+		cut_height = 1.09
+		if game.active().sharp < DATA.materials[selected_sample].need:
+			cut_height += [0.005,0.1,0.2,0.1][selected_sample]
 		action = "cut"
 		progress = 0
 		ui.busy(true)
@@ -224,11 +232,11 @@ func animate(dt: float):
 	progress = minf(1,progress+dt/duration)
 	if action == "stroke":
 		var offset = sin(progress*TAU)
-		tool.position = Vector3(0.08*offset,1.165,-0.09*offset)
-		tool.rotation.y = 0.055*offset
+		tool.position = Vector3(0.1*offset,1.168,-0.09*offset)
+		tool.rotation.y = 0.04*offset
 		tool.rotation.x = 0.35
 	elif action == "cut":
-		tool.position = Vector3(0.06*progress,1.39-0.332*progress,0.11*(1-progress))
+		tool.position = Vector3(0.06*progress,lerpf(1.39,cut_height,progress),0.11*(1-progress)-0.025)
 		tool.rotation.z = -0.12*(1-progress)
 	elif action == "miss":
 		tool.rotation.y = 0.38*sin(progress*PI)
@@ -244,7 +252,7 @@ func animate(dt: float):
 			if result == "거친 절단":
 				half.rotation.x = (1 if i else -1)*progress*0.35
 	elif action == "bounce":
-		tool.position.y = 1.058+0.19*progress
+		tool.position.y = lerpf(cut_height,1.39,progress)
 		test_item.rotation.y = sin(progress*PI)*0.15
 	if progress < 1:
 		return
@@ -292,8 +300,6 @@ func resolve_cut():
 	result = cut.quality
 	detail = "%s −1    ·    날카로움 −%d" % [DATA.materials[selected_sample].name,cut.wear]
 	action = "split" if cut.margin >= 0 else "bounce"
-	if cut.margin < 0:
-		tool.position.y = 1.058 + [0.005,0.1,0.2,0.1][selected_sample]
 	play("cut" if cut.margin >= 0 else "thud")
 	save()
 	ui.focus()

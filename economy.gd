@@ -36,6 +36,17 @@ func load_game(path := SAVE) -> bool:
 	var restored = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not restored is Dictionary or not restored.has_all(state.keys()):
 		return false
+	for key in ["cash","xp","stone","active","completed"]:
+		restored[key] = int(restored[key])
+	for key in ["knives","stones","totems","equipped","skills","materials"]:
+		if not restored[key] is Array:
+			return false
+		if key != "knives":
+			for i in restored[key].size():
+				restored[key][i] = int(restored[key][i])
+	for knife in restored.knives:
+		for key in ["id","sharp","job","strokes","failures","chain"]:
+			knife[key] = int(knife[key])
 	state = restored
 	return true
 
