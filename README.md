@@ -4,10 +4,10 @@ Godot 4.5.1로 만든 Windows 64비트 1인칭 칼 연마 게임입니다. 공�
 
 ## 시작하기
 
-Windows 빌드의 `Edge.exe`를 실행하거나 Godot에서 `project.godot`을 열고 프로젝트 실행(F5)을 누릅니다. 시작 장비는 채소칼, 기본 숫돌, 시험용 종이 1장입니다. 소지금은 240 G입니다.
+바탕화면의 **날의 결 - 테스트 플레이** 바로가기 또는 `build/Edge.exe`를 실행합니다. Godot에서는 `project.godot`을 열고 프로젝트 실행(F5)을 누릅니다. 시작 장비는 채소칼, 기본 숫돌, 시험용 종이 1장입니다. 소지금은 240 G입니다.
 
 - **WASD / 마우스**로 움직이고 시설을 바라보며 **E**를 누릅니다.
-- 앞쪽 작업대에서 **왼쪽 클릭 / Space**로 한 번씩 연마합니다. 클릭을 연속으로 입력하면 순서대로 처리합니다. **Esc** 또는 중단을 누르면 현재 동작까지만 마치고 대기 중인 입력을 취소합니다.
+- 앞쪽 작업대에서 **왼쪽 클릭 / Space**로 한 번씩 연마합니다. 왕복과 성공·실패·파손 연출 중에는 추가 입력을 무시합니다. 연출이 끝나면 다시 입력하세요. **Esc** 또는 중단을 누르면 현재 1회만 마치고 작업대를 나갑니다.
 - **Tab**으로 보관함을 열어 칼을 바꾸거나 연마와 절삭을 재개합니다.
 - 창가 오른쪽 의뢰 게시판에서 동네 식당 의뢰를 수락하면 날카로움 20에서 시작합니다. 44 이상에서 반환하면 85 G 이상을 받습니다. 목표에 미달하거나 파손된 의뢰품을 반환하면 보수는 0 G입니다.
 - 왼쪽 벽의 상점에서 칼, 숫돌, 시험 재료를 구매합니다. 오른쪽 벽의 판매대에서 소장품을 판매합니다. 작업대에서도 숫돌 교체, 판매 또는 의뢰 반환 화면을 열 수 있습니다.
@@ -23,18 +23,20 @@ Windows 빌드의 `Edge.exe`를 실행하거나 Godot에서 `project.godot`을 �
 
 ## 개발과 검증
 
-Godot 4.5.1과 Windows 릴리스 내보내기 템플릿이 필요합니다. 프로젝트 루트에서 실행합니다.
+게임을 업데이트할 때마다 Godot 4.5.1과 Windows 릴리스 내보내기 템플릿으로 기존 `build/Edge.exe`를 교체합니다. 실행 중인 게임을 닫고 프로젝트 루트에서 다음 명령을 실행합니다. `godot`은 Godot 콘솔 실행 파일의 경로로 바꿔도 됩니다.
 
 ```powershell
 godot --headless --path . --editor --import
-godot --path . --fixed-fps 60 --script tests/play.gd --quit-after 800 -- test
+godot --path . --fixed-fps 60 --script tests/play.gd --quit-after 1500 -- test
 godot --headless --path . --script tests/balance.gd
 New-Item -ItemType Directory -Force build
-godot --path . --script tests/preview.gd -- test
 godot --headless --path . --export-release "Windows Desktop" build/Edge.exe
+Start-Process -FilePath (Resolve-Path build/Edge.exe) -ArgumentList '-- test'
 ```
 
-플레이 테스트와 화면 캡처는 `-- test`로 효과음을 끄고 실제 저장 데이터를 분리합니다. 플레이 테스트는 5회 연속 입력과 왕복 횟수, 연마 결과, 재개, 경제 활동, 절삭, 저장 복구를 확인합니다. 캡처는 `build`에 PNG로 저장됩니다.
+Windows Desktop 프리셋은 게임 데이터를 포함한 64비트 독립 실행 파일을 만듭니다. 기존 바로가기는 항상 같은 파일을 가리킵니다. 빌드 후 실행한 파일에서 변경 사항을 직접 확인하고 종료합니다. 일반 플레이는 바로가기로 실행합니다.
+
+자동 테스트 및 빌드 검증은 `-- test`로 효과음을 끄고 실제 저장 데이터를 분리합니다. 플레이 테스트는 왕복 및 결과 연출 중 각각 클릭 10회와 Space 10회를 보내 한 번만 판정하는지 확인합니다. 연출 후 재입력, 실패·파손·중단, 경제 활동, 절삭, 저장 복구도 검사합니다. 화면 캡처는 `godot --path . --script tests/preview.gd -- test`로 `build`에 저장합니다.
 
 ## 밸런스 측정
 

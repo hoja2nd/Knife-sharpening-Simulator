@@ -12,7 +12,6 @@ var target := -1
 var saved_camera: Transform3D
 var selected_sample := 0
 var cut_height := 0.0
-var queue := 0
 var action := ""
 var progress := 0.0
 var result := ""
@@ -78,8 +77,7 @@ func show_walk():
 func leave():
 	if action:
 		stopping = true
-		queue = mini(queue,1)
-		ui.pending(queue)
+		ui.banner.text = "현재 동작을 마치고 중단합니다"
 		return
 	if mode == "work" or mode == "cut":
 		camera.transform = saved_camera
@@ -201,16 +199,16 @@ func move_player(dt: float):
 		ui.prompt(target)
 
 func request_action():
-	if stopping or closing:
+	if action or stopping or closing:
 		return
 	if mode == "work":
 		if not game.prediction(game.active()).ready:
 			return
-		queue += 1
-		if action.is_empty():
-			begin_stroke()
-		ui.pending(queue)
-	elif mode == "cut" and action.is_empty() and game.state.materials[selected_sample] > 0:
+		action = "stroke"
+		progress = 0
+		ui.busy(true)
+		play("stroke")
+	elif mode == "cut" and game.state.materials[selected_sample] > 0:
 		sample(selected_sample)
 		tool.position = Vector3(0,1.39,0.11)
 		tool.rotation = Vector3(0.95,0,-0.12)
@@ -221,14 +219,10 @@ func request_action():
 		progress = 0
 		ui.busy(true)
 
-func begin_stroke():
-	action = "stroke"
-	progress = 0
-	ui.busy(true)
-	play("stroke")
-
 func animate(dt: float):
 	var duration = 0.46 if action == "stroke" else 0.39
+	if action == "success":
+		duration = 0.25
 	progress = minf(1,progress+dt/duration)
 	if action == "stroke":
 		var offset = sin(progress*TAU)
@@ -268,10 +262,7 @@ func animate(dt: float):
 	if closing:
 		close_game()
 	elif stopping:
-		queue = 0
 		leave()
-	elif queue > 0:
-		begin_stroke()
 	else:
 		ui.busy(false)
 
@@ -280,20 +271,15 @@ func resolve_stroke():
 	var old_value = game.payout(k)
 	var old_sharp = k.sharp
 	var outcome = game.stroke(k)
-	queue -= 1
+	action = outcome
 	var success = outcome == "success"
-	if not success:
-		action = outcome
 	result = {"success":"연마 성공","miss":"삐끗","broken":"칼 파손"}[outcome]
 	detail = "날카로움 %+d    ·    %s %+d G" % [k.sharp-old_sharp,"가치" if k.job < 0 else "보수",game.payout(k)-old_value]
-	if not game.prediction(k).ready:
-		queue = 0
 	play(outcome)
 	save()
 	feedback = 0.25
 	ui.focus()
 	ui.flash.color = Color("7fffc518" if success else "ff664134")
-	ui.pending(queue)
 
 func resolve_cut():
 	var cut = game.cut(game.active(),selected_sample)

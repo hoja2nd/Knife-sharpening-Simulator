@@ -19,6 +19,7 @@ var wallet: Label
 var toast: Label
 var toast_timer: Timer
 var controls := []
+var work_button: Button
 var menu_body: VBoxContainer
 var tab := 0
 var confirm_reset := false
@@ -59,6 +60,7 @@ func notify(message: String):
 
 func clear():
 	controls.clear()
+	work_button = null
 	for node in root.get_children():
 		if node != toast and node != flash:
 			node.hide()
@@ -221,6 +223,8 @@ func focus():
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if cutting:
 		controls.append(go)
+	else:
+		work_button = go
 	button(row,"중단  ·  Esc",app.leave)
 	banner = text(bar,"",18,MUTE)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -230,7 +234,7 @@ func focus():
 	elif cutting:
 		banner.text = "재료를 선택한 후 칼을 클릭하세요" if active else "재료 구매 후 절삭할 수 있습니다"
 	else:
-		banner.text = "칼을 클릭해 연마하세요  ·  연속 클릭은 순서대로 처리됩니다"
+		banner.text = "칼을 클릭해 연마하세요  ·  연출이 끝나면 다시 클릭하세요"
 	if app.action:
 		busy(true)
 
@@ -282,12 +286,11 @@ func select_sample(id: int):
 func busy(on: bool):
 	for control in controls:
 		control.disabled = on
-
-func pending(count: int):
-	if count > 1:
-		banner.text = "연마 중   ·   대기 %d회" % (count-1)
-	elif app.stopping:
-		banner.text = "현재 동작을 마치고 중단합니다"
+	if work_button:
+		work_button.disabled = on or not game.prediction(game.active()).ready
+		work_button.text = "연마 중" if on else "한 번 더 연마  ·  Space"
+		if app.action == "stroke":
+			banner.text = "연마 중"
 
 
 func menu(id: int):

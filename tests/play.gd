@@ -33,6 +33,47 @@ func wait_for_action():
 	while app.action:
 		await process_frame
 
+func burst():
+	for i in 10:
+		click(root.get_visible_rect().size*0.5)
+		key(KEY_SPACE)
+
+func check_stroke(outcome: String, stop := false):
+	var k = model.active()
+	var start = k.strokes
+	var start_cycles = cycles
+	click(root.get_visible_rect().size*0.5)
+	assert(app.action == "stroke" and app.ui.work_button.disabled)
+	assert(app.ui.banner.text == "연마 중")
+	await process_frame
+	burst()
+	assert(app.action == "stroke" and k.strokes == start)
+	if stop:
+		key(KEY_ESCAPE)
+		assert(app.stopping and app.mode == "work")
+	while app.action == "stroke":
+		await process_frame
+	assert(app.action == outcome and k.strokes == start+1)
+	assert(app.ui.work_button.disabled)
+	burst()
+	await wait_for_action()
+	for i in 45:
+		await process_frame
+	assert(cycles == start_cycles+1 and k.strokes == start+1 and app.action.is_empty())
+	assert(app.mode == ("walk" if stop else "work"))
+	if not stop:
+		assert(app.ui.work_button.disabled == k.broken)
+
+func set_outcome(outcome: String):
+	var trial = Model.new()
+	trial.state = model.state.duplicate(true)
+	for seed_value in 1000:
+		trial.rng.seed = seed_value
+		if trial.stroke(model.active().duplicate()) == outcome:
+			model.rng.seed = seed_value
+			return
+	assert(false, "No seed for "+outcome)
+
 func _process(_dt: float) -> bool:
 	if app and app.action == "stroke":
 		if not running or app.progress < previous:
@@ -66,14 +107,15 @@ func run():
 	assert(app.mode == "work")
 	var k = model.active()
 	var before = model.value(k)
-	for i in 5:
-		click(root.get_visible_rect().size*0.5)
-	assert(app.queue == 5 and k.strokes == 0)
-	await wait_for_action()
-	assert(cycles == 5 and k.strokes == 5)
+	await check_stroke("success")
+	await check_stroke("success")
+	assert(cycles == 2 and k.strokes == 2)
+	for i in 3:
+		key(KEY_SPACE)
+		await wait_for_action()
 	assert(not app.sounds.playing)
 	assert(model.value(k) > before and k.sharp <= 100)
-	print("Five rapid clicks → five full animations → five judgments")
+	print("Success: 10 clicks + 10 Space presses per phase ignored, next click accepted")
 	key(KEY_ESCAPE)
 	assert(app.mode == "walk")
 	key(KEY_TAB)
@@ -168,12 +210,19 @@ func run():
 	app.reset_game()
 	assert(model.state.cash == 240 and model.state.xp == 0)
 	app.enter(0)
-	for i in 4:
-		key(KEY_SPACE)
-	key(KEY_ESCAPE)
-	await wait_for_action()
-	assert(app.mode == "walk" and app.queue == 0 and model.active().strokes == 1)
-	print("Reset and interrupt passed")
+	set_outcome("success")
+	await check_stroke("success",true)
+	print("Interrupt: exactly one finished stroke before leaving")
+	app.enter(0)
+	model.active().sharp = 88
+	set_outcome("miss")
+	await check_stroke("miss")
+	model.active().failures = 4
+	set_outcome("broken")
+	await check_stroke("broken")
+	burst()
+	assert(app.action.is_empty() and model.active().strokes == 3)
+	print("Miss and breakage: extra input ignored during animation, no delayed strokes")
 	quit()
 
 func test_materials():
