@@ -1,16 +1,12 @@
-extends "res://interaction.gd"
+extends "res://grinding.gd"
 
 var station_id := -1
 var resume_work := false
+var resume_block: RigidBody3D
 var target := -1
 var saved_camera: Transform3D
-var action := ""
-var progress := 0.0
-var result := ""
-var detail := ""
-var feedback := 0.0
-var stopping := false
-var closing := false
+var drawer_open := false
+var save_timer := 0.0
 
 func _ready():
 	get_tree().auto_accept_quit = false
@@ -24,12 +20,14 @@ func _ready():
 	add_child(ui)
 	ui.setup(self)
 	apply_settings()
+	setup_physics()
 	spawn()
 	populate()
 	show_walk()
 
 func spawn():
-	camera.position = Vector3(0,1.57,2.15)
+	player.position = Vector3(0,0.03,-0.36)
+	camera.position = player.position+Vector3.UP*1.57
 	camera.rotation = Vector3(-0.1,0,0)
 	camera.fov = 72
 	target = -1
@@ -41,14 +39,12 @@ func apply_settings():
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		close_game()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "walk" and not test_mode:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and not test_mode and mode in ["walk","work"]:
 		open_menu(-1)
 
 func close_game():
-	closing = true
-	if action.is_empty():
-		save()
-		get_tree().quit()
+	save()
+	get_tree().quit()
 
 func show_walk():
 	mode = "walk"
@@ -58,28 +54,25 @@ func show_walk():
 	if not test_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	ui.walk()
-	move_player(0)
+	update_target()
 
 func leave():
-	if action:
-		stopping = true
-		ui.banner.text = "현재 동작을 마치고 중단합니다"
-		return
 	if mode == "work":
+		end_work()
 		camera.transform = saved_camera
 		camera.fov = 72
-		if tool:
-			tool.free()
-	feedback = 0
-	stopping = false
+	if station_id == 2:
+		drawer_open = false
+	resume_work = false
 	show_walk()
 
 func open_menu(id: int):
-	if action or swing > 0:
-		return
-	resume_work = mode == "work" and id == 8
 	if mode == "work":
-		leave()
+		resume_work = id == 8
+		resume_block = grinding_stone
+		end_work()
+		camera.transform = saved_camera
+		camera.fov = 72
 	charge = -1
 	if held:
 		held.hide()
@@ -89,30 +82,36 @@ func open_menu(id: int):
 	ui.menu(id)
 
 func enter(id: int):
-	if id == 0 and held:
-		focus()
-	elif id == 6:
-		fill_samples()
-		ui.notify("재료 재고   ·   종이 %d   오이 %d   사과 %d   밧줄 %d" % game.state.materials)
-	elif id == 5:
-		if not parcel.visible:
-			return
-		var count = game.state.orders.size()
-		game.unpack()
-		parcel.hide()
-		fill_samples()
-		save()
-		ui.walk()
-		ui.notify("택배 %d개 수령   ·   I  보관함" % count)
-		play("cash")
-	elif id == 3:
-		if arrival > 0:
-			open_menu(3)
-	else:
-		open_menu(id)
+	match id:
+		0:
+			if held:
+				focus()
+			else:
+				open_menu(2)
+		2:
+			drawer_open = true
+			open_menu(2)
+		3:
+			if arrival>0 and visitor.fall_time<=0 and not departing:
+				open_menu(3)
+		5:
+			unpack()
+		6:
+			fill_samples()
+			ui.notify("재료 재고   ·   종이 %d   오이 %d   사과 %d   밧줄 %d" % game.state.materials)
+		_:
+			open_menu(id)
 
-func focus():
-	if not held or action:
+func focus(block: RigidBody3D = stone):
+	if resume_work and resume_block:
+		block = resume_block
+	if not held or not block or carried:
+		return
+	if camera.position.distance_to(block.position)>3.4:
+		ui.notify("숫돌이 멀리 있습니다. 숫돌에 다가가거나 I에서 작업대로 옮기세요.")
+		return
+	if block.global_basis.y.dot(Vector3.UP)<0.93:
+		ui.notify("숫돌을 평평하게 놓거나 보관함에서 위치를 복구하세요")
 		return
 	resume_work = false
 	saved_camera = camera.transform
@@ -120,215 +119,165 @@ func focus():
 	station_id = 0
 	held.hide()
 	charge = -1
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	camera.fov = 42
-	var stand = stations[0]
-	camera.position = stand.to_global(Vector3(-0.075,1.54,0.51))
-	camera.look_at(stand.to_global(Vector3(-0.021,1.1,0)))
-	show_tool(game.spec(game.active()),DATA.stones[game.state.stone].color)
+	swing = 0
+	if not test_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game.state.intro = false
-	save()
-	result = ""
-	detail = ""
-	ui.focus()
+	begin_work(block)
+
+func handover():
+	visitor.handover(false)
+
+func send_visitor():
+	visitor.handover(true)
+	departing = true
+	arrival = 0
+
+func walk_visitor(dt: float):
+	visitor.tick(dt)
+	var open = absf(camera.position.z+5)<1.8 and absf(camera.position.x-3.85)<1.6
+	open = open or absf(customer.position.z+5)<1.8
+	door.rotation.y = move_toward(door.rotation.y,1.52 if open else 0,dt*3.5)
+	var near = absf(camera.position.z-0.47)<1.65 and absf(camera.position.x)<1.55
+	room_door.position.x = move_toward(room_door.position.x,2.2 if near else 0,dt*4.8)
+	drawer.position.z = move_toward(drawer.position.z,0.79 if drawer_open else 0.43,dt*2.5)
 
 func interact():
-	if swing > 0 or charge >= 0:
+	if swing>0 or charge>=0:
 		return
-	if focus_item and not held:
+	if carried:
+		if carried == parcel:
+			unpack()
+		else:
+			drop_object()
+		return
+	if focus_item == parcel and parcel:
+		unpack()
+	elif focus_item and focus_item.has_meta("stone_id") and held:
+		focus(focus_item)
+	elif focus_item and focus_item.has_meta("knife"):
 		for item in loose:
-			if item.node == focus_item and not item.flying:
+			if item.node == focus_item:
 				pickup(item)
 				return
-	if target >= 0:
+	elif target>=0:
 		enter(target)
 
-func move_object():
-	if swing > 0 or charge >= 0:
-		return
-	if carried_piece:
-		carried_piece.reparent(self)
-		carried_piece.position = bounded(camera.position-camera.basis.z*0.95,0.1)
-		carried_piece.rotation = Vector3.ZERO
-		carried_piece.velocity = Vector3.DOWN
-		carried_piece.resting = false
-		carried_piece = null
-	elif focus_item in pieces:
-		carried_piece = focus_item
-		carried_piece.reparent(camera)
-		carried_piece.position = Vector3(-0.24,-0.22,-0.61)
-		carried_piece.rotation = Vector3(0,PI/2,0)
-	ui.walk()
-
 func _input(event):
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if mode == "walk":
-			open_menu(-1)
-		elif mode == "menu" and (station_id == 7 or resume_work):
-			focus()
-		else:
-			leave()
-		get_viewport().set_input_as_handled()
-	elif mode == "walk":
-		if event is InputEventMouseMotion:
-			var sensitivity = 0.0024*game.state.sensitivity
-			camera.rotation.y -= event.relative.x * sensitivity
-			camera.rotation.x = clampf(camera.rotation.x-event.relative.y*sensitivity,-1.25,1.2)
-		elif event is InputEventKey and event.pressed and not event.echo:
-			match event.keycode:
-				KEY_TAB:
-					open_menu(8)
-				KEY_I:
-					open_menu(2)
-				KEY_E:
-					interact()
-				KEY_F:
-					move_object()
-		elif event is InputEventMouseButton:
-			if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-				swing_blade()
-			elif event.button_index == MOUSE_BUTTON_RIGHT and held and swing <= 0:
-				if event.pressed:
-					charge = 0
-				else:
-					release_knife()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
-		if mode == "work":
-			open_menu(8)
-		elif station_id == 8:
-			if resume_work:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			if mode == "walk":
+				open_menu(-1)
+			elif mode == "menu" and resume_work:
 				focus()
 			else:
 				leave()
-	elif mode == "work" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
-		request_action()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_TAB:
+			if mode != "menu":
+				open_menu(8)
+			elif station_id == 8:
+				if resume_work:
+					focus()
+				else:
+					leave()
+			return
+	if mode == "work":
+		work_input(event)
+	elif mode == "walk":
+		walk_input(event)
 
-func _unhandled_input(event):
-	if mode == "work" and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		request_action()
+func walk_input(event):
+	if event is InputEventMouseMotion:
+		if carried and Input.is_physical_key_pressed(KEY_R):
+			carry_basis = Basis(Vector3.UP,-event.relative.x*0.012)*Basis(Vector3.RIGHT,-event.relative.y*0.012)*carry_basis
+		else:
+			var sensitivity = 0.0024*game.state.sensitivity
+			camera.rotation.y -= event.relative.x*sensitivity
+			camera.rotation.x = clampf(camera.rotation.x-event.relative.y*sensitivity,-1.25,1.2)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_I:
+				open_menu(2)
+			KEY_E:
+				interact()
+			KEY_F:
+				move_object()
+			KEY_R:
+				if carried:
+					carry_basis = Basis(Vector3.UP,PI/2)*carry_basis
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not carried:
+			swing_blade()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and (held or carried) and swing<=0:
+			if event.pressed:
+				charge = 0
+			elif carried:
+				drop_object(0.0 if charge<DROP_TIME else 2.0+charge*7.0)
+			else:
+				release_knife()
+		elif carried and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			carry_distance = clampf(carry_distance+(0.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.12),0.68,1.95)
 
-func _process(dt):
+func _physics_process(dt):
+	if not player:
+		return
 	if mode == "walk":
 		move_player(dt)
-		walk_visitor(dt)
 		handle_motion(dt)
-		flight_step(minf(dt,0.05))
-	if feedback > 0:
-		feedback -= dt
-		if feedback <= 0:
-			ui.flash.color = Color.TRANSPARENT
-	if action:
-		animate(dt)
+	elif mode == "work":
+		tick_work(dt)
+	walk_visitor(dt)
+	physics_objects(dt)
+	save_timer += dt
+	if save_timer>3.0:
+		save_timer = 0
+		save()
 
 func move_player(dt: float):
 	var input = Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,
 		float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
-	var velocity = input.normalized().rotated(Vector3.UP,camera.rotation.y) * minf(dt,0.06)*3.6
-	for axis in [0,2]:
-		var next = camera.position
-		next[axis] += velocity[axis]
-		if walk_allowed(next):
-			camera.position[axis] = next[axis]
-	walk_time += velocity.length()*3.2
-	camera.position.y = 1.57 + 0.021*sin(walk_time) if input.length() else 1.57
+	var motion = input.normalized().rotated(Vector3.UP,camera.rotation.y)*3.6
+	player.velocity.x = motion.x
+	player.velocity.z = motion.z
+	player.velocity.y = -1.0 if player.is_on_floor() else player.velocity.y-9.8*dt
+	player.move_and_slide()
+	for i in player.get_slide_collision_count():
+		var hit = player.get_slide_collision(i)
+		if hit.get_collider() is RigidBody3D and not hit.get_collider().freeze:
+			hit.get_collider().apply_central_force(-hit.get_normal()*motion.length()*2.5)
+	if player.position.y < -0.5:
+		spawn()
+	walk_time += motion.length()*dt*3.2
+	camera.position = player.position+Vector3.UP*(1.57+0.015*sin(walk_time) if input.length() else 1.57)
+	update_target()
+
+func update_target():
 	var nearest = -1
-	var score = 0.72
+	var score = 0.76
 	var item = null
+	var ray = PhysicsRayQueryParameters3D.create(camera.position,camera.position-camera.basis.z*2.8,3)
+	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit and hit.collider is RigidBody3D:
+		item = hit.collider
 	for id in LOCATIONS.size():
-		if id == 5 and not parcel.visible or id == 3 and arrival <= 0:
+		if id == 5 or (id == 3 and (arrival<=0 or departing or visitor.fall_time>0)):
 			continue
 		var offset = LOCATIONS[id]-camera.position
 		var alignment = -camera.basis.z.dot(offset.normalized())
-		if offset.length()<3.5 and alignment > score:
+		if offset.length()<3.4 and alignment>score:
 			score = alignment
 			nearest = id
-	for entry in loose:
-		var offset = entry.node.position-camera.position
-		if not entry.flying and offset.length()<2.6 and -camera.basis.z.dot(offset.normalized())>0.92:
-			item = entry.node
-			break
-	if not item and not carried_piece:
-		for piece in pieces:
-			var offset = piece.to_global(piece.bounds.get_center())-camera.position
-			if offset.length()<2.45 and -camera.basis.z.dot(offset.normalized())>0.95:
-				item = piece
-				break
 	if nearest != target or focus_item != item:
 		target = nearest
 		focus_item = item
 		ui.prompt(target)
 
-func request_action():
-	if action or stopping or closing:
-		return
-	if mode == "work":
-		if not game.prediction(game.active()).ready:
-			return
-		action = "stroke"
-		progress = 0
-		ui.busy(true)
-		play("stroke")
-
-func animate(dt: float):
-	var duration = 0.46 if action == "stroke" else 0.39
-	if action == "success":
-		duration = 0.25
-	progress = minf(1,progress+dt/duration)
-	if action == "stroke":
-		var offset = sin(progress*TAU)
-		tool.position = Vector3(0.054*offset,1.106,-0.036*offset)
-		tool.rotation.y = 0.11*offset
-		tool.rotation.x = 0.38
-		stone_wash.scale.z = 1.0 + 0.16*absf(offset)
-	elif action == "success":
-		tool.rotation.x = 0.38+sin(progress*PI)*0.12
-		tool.position.y = 1.106+0.005*sin(progress*PI)
-	elif action == "miss":
-		tool.rotation.y = 0.38*sin(progress*PI)
-		tool.position.y = 1.106+0.051*sin(progress*PI)
-		tool.rotation.z = -0.17*sin(progress*PI)
-	elif action == "broken":
-		var fragment = tool.get_node("Blade")
-		fragment.rotation.y = -0.68*progress
-		fragment.position.z = -0.053*progress
-		fragment.rotation.x = progress*0.25
-	if progress < 1:
-		return
-	var previous = action
-	action = ""
-	if previous == "stroke":
-		resolve_stroke()
-	if action:
-		progress = 0
-		return
-	if closing:
-		close_game()
-	elif stopping:
-		leave()
-	else:
-		ui.busy(false)
-
-func resolve_stroke():
-	var k = game.active()
-	var old_value = game.payout(k)
-	var old_sharp = k.sharp
-	var outcome = game.stroke(k)
-	action = outcome
-	var success = outcome == "success"
-	if k.broken:
-		update_hand()
-	result = {"success":"연마 성공","miss":"삐끗","broken":"칼 파손"}[outcome]
-	detail = "날카로움 %+d    ·    %s %+d G" % [k.sharp-old_sharp,"가치" if k.job < 0 else "보수",game.payout(k)-old_value]
-	play(outcome)
-	save()
-	feedback = 0.25
-	ui.focus()
-	ui.flash.color = Color("7fffc509" if success else "ff66411e")
-
 func reset_game():
 	game.reset()
-	save()
 	apply_settings()
 	spawn()
 	populate()
 	show_walk()
+	save()

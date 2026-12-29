@@ -16,19 +16,34 @@ func run():
 	await capture("room")
 	app.enter(0)
 	await capture("work")
+	var press = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	root.push_input(press)
+	var move = InputEventMouseMotion.new()
+	move.relative = Vector2(-80,-40)
+	move.screen_relative = move.relative
+	root.push_input(move)
+	app.inspecting = true
+	app.ui.inspect(true)
+	await capture("inspect")
 	app.leave()
-	app.camera.position = Vector3(3.85,1.57,-6.7)
-	app.camera.look_at(Vector3(3.85,1.2,-9.3))
-	await capture("yard")
-	app.camera.position = Vector3(3.4,1.57,-0.7)
-	app.camera.look_at(Vector3(3.63,1.3,-2.7))
+	app.player.position = Vector3(0,0.02,2.45)
+	app.camera.look_at(Vector3(-3.7,1.45,4.4))
+	await capture("kitchen")
+	app.camera.look_at(Vector3(4,1.1,3.4))
+	await capture("living")
+	app.player.position = Vector3(3.5,0.02,-0.6)
 	app.walk_visitor(5)
+	await physics_frame
+	await physics_frame
+	app.camera.look_at(app.customer.global_position+Vector3.UP*1.4)
 	await capture("customer")
-	app.open_menu(3)
+	assert(app.target==3)
+	var interact = InputEventKey.new()
+	interact.keycode = KEY_E
+	interact.pressed = true
+	root.push_input(interact)
+	assert(app.station_id==3)
 	await capture("jobs")
-	app.ui.decline()
-	app.walk_visitor(4)
-	app.walk_visitor(0.1)
-	app.walk_visitor(4)
-	await capture("customer2")
 	quit()

@@ -10,7 +10,6 @@ var fresh := true
 var velocity := Vector3.ZERO
 var bounds: AABB
 var volume := 0.0
-var resting := true
 
 func build(id: int):
 	kind = id
@@ -143,11 +142,9 @@ func split(world_point: Vector3, direction: Vector3, ratio: float) -> Array:
 		if piece.volume < MIN_VOLUME or thickness < MIN_WIDTH or (ratio < 1 and i == 0):
 			piece.free()
 			continue
-		get_parent().add_child(piece)
-		piece.transform = transform
+		piece.transform = global_transform
 		piece.velocity = direction * (1 if i == 0 else -1) * (clampf(ratio*0.35,0.35,0.85) if ratio>=1 else 0.04)
 		piece.velocity.y += 0.25
-		piece.resting = false
 		pieces.append(piece)
 	queue_free()
 	return pieces

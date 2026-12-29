@@ -14,33 +14,33 @@
     {"name":"유리 조각","metal":"유리","max":95,"difficulty":8,"unlock":30,"shape":"glass","handle":"538881","power":1.1,"job_only":true}
   ],
   "stones": [
-    {"name":"기본 숫돌","price":0,"gain":8,"bonus":0,"limit":100,"loss":6,"stress":1.0,"color":"497a74"},
-    {"name":"거친 사암","price":160,"gain":15,"bonus":-5,"limit":65,"loss":10,"stress":1.35,"color":"b36c48"},
-    {"name":"청옥 숫돌","price":330,"gain":6,"bonus":7,"limit":120,"loss":5,"stress":0.75,"color":"458fa9"},
-    {"name":"백자 숫돌","price":640,"gain":4,"bonus":13,"limit":160,"loss":4,"stress":0.55,"color":"d9cfb8"},
-    {"name":"다이아몬드","price":980,"gain":12,"bonus":-2,"limit":160,"loss":9,"stress":1.2,"color":"59607a"}
+    {"name":"기본 숫돌","price":0,"limit":100,"loss":6,"color":"497a74","rate":8,"range":4},
+    {"name":"거친 사암","price":160,"limit":65,"loss":10,"color":"b36c48","rate":15,"range":3.4},
+    {"name":"청옥 숫돌","price":330,"limit":120,"loss":5,"color":"458fa9","rate":6,"range":4.8},
+    {"name":"백자 숫돌","price":640,"limit":160,"loss":4,"color":"d9cfb8","rate":4,"range":5.6},
+    {"name":"다이아몬드","price":980,"limit":160,"loss":9,"color":"59607a","rate":12,"range":3.8}
   ],
   "jobs": [
-    {"client":"동네 식당","knife":0,"start":20,"target":44,"pay":85},
-    {"client":"과일 가게","knife":1,"start":26,"target":70,"pay":165},
-    {"client":"도시락 공방","knife":2,"start":34,"target":88,"pay":280},
-    {"client":"호텔 주방","knife":3,"start":40,"target":104,"pay":460},
-    {"client":"초밥집","knife":4,"start":48,"target":125,"pay":740},
-    {"client":"수집가","knife":5,"start":56,"target":148,"pay":1300},
-    {"client":"고물상","knife":9,"start":12,"target":36,"pay":95},
-    {"client":"캠핑객","knife":10,"start":8,"target":32,"pay":110},
-    {"client":"유리 공방","knife":11,"start":18,"target":54,"pay":180},
-    {"client":"중화요리점","knife":6,"start":30,"target":78,"pay":210},
-    {"client":"생선 가게","knife":7,"start":35,"target":93,"pay":390},
-    {"client":"골동품상","knife":8,"start":41,"target":116,"pay":640}
+    {"client":"동네 식당","knife":0,"start":20,"target":44,"pay":85,"eyes":0,"tolerance":25,"request":"채소를 손질할 때 쓸 칼이에요."},
+    {"client":"과일 가게","knife":1,"start":26,"target":70,"pay":165,"eyes":0.25,"tolerance":15,"request":"과일 껍질을 얇게 벗길 수 있게 해 주세요."},
+    {"client":"도시락 공방","knife":2,"start":34,"target":88,"pay":280,"eyes":0.4,"tolerance":14,"request":"도시락 재료를 고르게 썰고 싶어요."},
+    {"client":"호텔 주방","knife":3,"start":40,"target":104,"pay":460,"eyes":0.7,"tolerance":10,"request":"날 전체를 균일하게 다듬어 주세요."},
+    {"client":"초밥집","knife":4,"start":48,"target":125,"pay":740,"eyes":0.86,"tolerance":8,"request":"양면의 균형을 특히 신경 써 주세요."},
+    {"client":"수집가","knife":5,"start":56,"target":148,"pay":1300,"eyes":1,"tolerance":6,"request":"날끝까지 흠 없이 다듬어 주세요."},
+    {"client":"고물상","knife":9,"start":12,"target":36,"pay":95,"eyes":0.08,"tolerance":20,"request":"남은 고철을 쓸 만하게 만들어 주세요."},
+    {"client":"캠핑객","knife":10,"start":8,"target":32,"pay":110,"eyes":0.2,"tolerance":17,"request":"캠핑에서 쓸 뚜껑의 가장자리를 다듬어 주세요."},
+    {"client":"유리 공방","knife":11,"start":18,"target":54,"pay":180,"eyes":0.5,"tolerance":12,"request":"유리 가장자리를 일정하게 다듬어 주세요."},
+    {"client":"중화요리점","knife":6,"start":30,"target":78,"pay":210,"eyes":0.32,"tolerance":13,"request":"두꺼운 재료를 썰 수 있게 해 주세요."},
+    {"client":"생선 가게","knife":7,"start":35,"target":93,"pay":390,"eyes":0.64,"tolerance":10,"request":"끝부분까지 잘 들게 해 주세요."},
+    {"client":"골동품상","knife":8,"start":41,"target":116,"pay":640,"eyes":0.92,"tolerance":7,"request":"양면의 편차를 줄여 주세요."}
   ],
   "skills": [
-    {"name":"고른 압력","effect":"bonus","value":5,"desc":"성공률 +5%p","needs":-1,"cost":1},
-    {"name":"미세 조정","effect":"refine","value":6,"desc":"날카로움 80% 이상 성공률 +6%p","needs":0,"cost":2},
-    {"name":"긴 획","effect":"gain","value":2,"desc":"날카로움 상승 +2","needs":-1,"cost":1},
-    {"name":"날 보호","effect":"loss","value":2,"desc":"실패 손실 −2","needs":2,"cost":2},
-    {"name":"충격 흡수","effect":"guard","value":20,"desc":"파손 확률 20% 감소","needs":-1,"cost":1},
-    {"name":"복원력","effect":"guard","value":15,"desc":"파손 확률 추가 15% 감소","needs":4,"cost":2},
+    {"name":"고른 압력","effect":"steady","value":38,"desc":"손떨림 38% 감소","needs":-1,"cost":1},
+    {"name":"미세 조정","effect":"guide","value":1,"desc":"검사 시 양면 편차와 접촉 범위 표시","needs":0,"cost":2},
+    {"name":"긴 획","effect":"gain","value":25,"desc":"같은 거리에서 가공량 +25%","needs":-1,"cost":1},
+    {"name":"날 보호","effect":"loss","value":40,"desc":"잘못된 각도의 손실 40% 감소","needs":2,"cost":2},
+    {"name":"각도 유지","effect":"guard","value":1,"desc":"안정적인 각도 범위 ±1° 확대","needs":-1,"cost":1},
+    {"name":"미세 제어","effect":"refine","value":30,"desc":"손떨림 추가 30% 감소","needs":4,"cost":2},
     {"name":"감정사","effect":"sale","value":12,"desc":"판매 시 연마 수익 +12%","needs":-1,"cost":1},
     {"name":"단골 관리","effect":"pay","value":20,"desc":"의뢰 보수 +20%","needs":6,"cost":2}
   ],
@@ -51,5 +51,5 @@
     {"name":"사과","price":12,"need":72,"wear":2},
     {"name":"밧줄","price":20,"need":95,"wear":3}
   ],
-  "rules":{"base":96,"curve":65,"min":12,"cap":98,"break_curve":9,"streak":[0,9,27,56,84],"value_curve":3,"xp_step":20,"job_xp":12}
+  "rules": {"value_curve":3,"xp_step":20,"job_xp":12}
 }

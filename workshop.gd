@@ -8,17 +8,22 @@ const BLACK = "253235"
 const IVORY = "fff1d5"
 const TEAL = "334b49"
 
+const Edge = preload("res://edge.gd")
 const DATA = preload("economy.gd").DATA
 const NAMES = ["연마 작업대","주문 컴퓨터","개인 보관함","손님","칼 판매대","택배 상자","재료 선반"]
 const LOCATIONS = [
 	Vector3(0,1.15,-2.65),Vector3(-4.87,1.25,-2.55),Vector3(-4.88,1.12,1.65),
-	Vector3(3.63,1.36,-2.7),Vector3(4.87,1.16,1.7),Vector3(4.64,0.25,-5.9),
+	Vector3(3.63,1.36,-2.7),Vector3(4.87,1.16,-1.32),Vector3(4.64,0.25,-5.9),
 	Vector3(0,1.3,4.6)
 ]
 const DOOR = Vector3(3.85,0,-5)
 const GATE = Vector3(3.85,0,-9.4)
 var door: Node3D
 var parcel: Node3D
+var drawer: Node3D
+var room_door: Node3D
+var furniture := {}
+var solids: StaticBody3D
 var customer: Node3D
 var animation: AnimationPlayer
 var visitor_model: Node3D
@@ -29,9 +34,14 @@ var stations := []
 var camera: Camera3D
 var sunlight: DirectionalLight3D
 var tool: Node3D
-var stone: MeshInstance3D
+var stone: RigidBody3D
 var stone_wash: MeshInstance3D
 const PROPS = {
+	"sofa":preload("res://assets/sofa_02.glb"),
+	"coffee":preload("res://assets/modern_coffee_table_01.glb"),
+	"vase":preload("res://assets/ceramic_vase_02.glb"),
+	"kettle":preload("res://assets/vintage_electric_kettle.glb"),
+	"pan":preload("res://assets/brass_pan_01.glb"),
 	"plant":preload("res://assets/potted_plant_02.glb"),
 	"stool":preload("res://assets/wooden_stool_01.glb"),
 	"lamp":preload("res://assets/desk_lamp_arm_01.glb"),
@@ -174,6 +184,7 @@ func lighting():
 			light.light_energy = 0.7
 
 func room():
+	create_solids()
 	var floor_mesh = PlaneMesh.new()
 	floor_mesh.size = Vector2(12,10)
 	var floor_mat = material("f2e8db",0,"floor")
@@ -302,34 +313,27 @@ func setup():
 	bench_details(bench)
 	plant(self,Vector3(-3.8,0,-4.05),1.25)
 	plant(self,Vector3(2.18,0,-4.24),0.86)
-	plant(self,Vector3(3.9,0,4.13),1.1)
-	plant(self,Vector3(-3.95,0,4.13),1.4)
+	plant(self,Vector3(-5.29,0,-0.58),0.72)
 	decorate()
+	house()
 
 func bench_details(bench: Node3D):
 	box(bench,Vector3(0,1.006,0),Vector3(0.92,0.012,0.68),"455c58","cloth")
 	box(bench,Vector3(0,1.025,0),Vector3(0.38,0.026,0.17),DARK,"wood")
 	box(bench,Vector3(0,1.044,0),Vector3(0.345,0.012,0.147),BLACK,"metal")
-	stone = box(bench,Vector3(0,1.073,0),Vector3(0.285,0.046,0.12),"87a497","grit")
+
 	for x in [-0.155,0.155]:
 		box(bench,Vector3(x,1.057,0),Vector3(0.024,0.022,0.14),BLACK,"metal")
 		cyl(bench,Vector3(x,1.071,0),0.008,0.007,STEEL,0.008,0.35)
 		box(bench,Vector3(x*1.19,1.04,0),Vector3(0.016,0.016,0.11),BRASS,"metal")
 	contact(bench,Vector3(0,1.013,0),0.49,0.29)
-	stone_wash = box(bench,Vector3(0,1.0964,0),Vector3(0.245,0.0005,0.085),"a5c1bd")
-	var wash = StandardMaterial3D.new()
-	wash.albedo_color = Color("cce6d31e")
-	wash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wash.roughness = 0.5
-	stone_wash.material_override = wash
-	stone_wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var water_tray = group(bench,Vector3(0.51,1,-0.09),-0.12)
 	box(water_tray,Vector3(0,0.016,0),Vector3(0.34,0.03,0.28),STEEL,"metal",0.32)
 	for x in [-1,1]:
 		box(water_tray,Vector3(x*0.165,0.05,0),Vector3(0.012,0.09,0.28),STEEL,"metal",0.32)
 		box(water_tray,Vector3(0,0.05,x*0.134),Vector3(0.32,0.09,0.012),STEEL,"metal",0.32)
 	box(water_tray,Vector3(0,0.066,0),Vector3(0.314,0.003,0.254),"5e7b78","metal",0.2)
-	prop(bench,"jug",Vector3(0.9,1,-0.16),1,-0.7)
+	furniture["jug"] = prop(bench,"jug",Vector3(0.9,1,-0.16),1,-0.7)
 	var lamp = prop(bench,"lamp",Vector3(-0.64,1,-0.34),0.78,-1.8)
 	lamp.position.y += 0.069
 	var task_light = OmniLight3D.new()
@@ -345,7 +349,7 @@ func bench_details(bench: Node3D):
 		box(towel,Vector3(-0.08+i*0.024,0.044,0),Vector3(0.012,0.003,0.187),"789898","cloth")
 	for i in 3:
 		box(bench,Vector3(-0.86,1.026,-0.26+i*0.11),Vector3(0.26,0.05,0.085),["bf8252","c6b799","7c978b"][i],"grit")
-	prop(bench,"stool",Vector3(-0.97,0,0.68),1.05,0.32)
+	furniture["stool"] = prop(bench,"stool",Vector3(-0.97,0,0.68),1.05,0.32)
 	prop(bench,"box",Vector3(0.88,0.22,0.04),0.94,-0.14)
 	for i in 3:
 		box(bench,Vector3(-0.35,0.26+i*0.076,0),Vector3(0.66,0.066,0.41),"826d58","wood")
@@ -369,9 +373,6 @@ func decorate():
 	for i in 6:
 		box(pc,Vector3(0.74,0.11+i*0.019,0.203),Vector3(0.14,0.006,0.007),"151a1c")
 	prop(shop,"jug",Vector3(-0.7,1,0.1),0.9,0.8)
-	for i in 5:
-		box(shop,Vector3(i*0.44-0.88,1.6,-0.75),Vector3(0.28,0.075,0.12),DATA.stones[i].color,"grit")
-		box(shop,Vector3(i*0.44-0.88,1.54,-0.75),Vector3(0.31,0.04,0.15),DARK,"wood")
 	for y in [1.49,1.95]:
 		box(shop,Vector3(0,y,-0.7),Vector3(2.5,0.055,0.46),OAK,"wood")
 		for x in [-1.1,1.1]:
@@ -389,17 +390,19 @@ func decorate():
 		box(chest,Vector3(0.62,0.25+i*0.074,0),Vector3(0.71,0.068,0.43),DARK,"wood")
 		box(chest,Vector3(0.62,0.25+i*0.074,0.218),Vector3(0.17,0.036,0.009),IVORY)
 	box(chest,Vector3(0,1.27,0),Vector3(2.24,0.53,0.85),DARK,"wood")
+	drawer = group(chest,Vector3(0,1.44,0.43))
 	for i in 3:
-		box(chest,Vector3(0,1.1+i*0.17,0.43),Vector3(2.14,0.15,0.03),OAK,"wood")
-		box(chest,Vector3(0,1.1+i*0.17,0.47),Vector3(0.25,0.036,0.065),BRASS)
+		var front = drawer if i == 2 else group(chest,Vector3(0,1.1+i*0.17,0.43))
+		box(front,Vector3.ZERO,Vector3(2.14,0.15,0.03),OAK,"wood")
+		box(front,Vector3(0,0,0.04),Vector3(0.25,0.036,0.065),BRASS)
+	box(drawer,Vector3(0,-0.07,-0.25),Vector3(2.1,0.02,0.5),DARK,"wood")
 	for x in [-0.91,0.91]:
 		box(chest,Vector3(x,1.54,0),Vector3(0.08,0.025,0.85),BRASS)
 	for x in [-0.98,0.98]:
 		box(chest,Vector3(x,1.32,0.445),Vector3(0.06,0.42,0.03),BLACK,"metal")
 	box(chest,Vector3(0,1.39,0.47),Vector3(0.11,0.14,0.045),BRASS,"metal")
 	cyl(chest,Vector3(0,1.39,0.5),0.019,0.008,BLACK).rotation.x = PI/2
-	parcel = prop(stations[5],"box",Vector3.ZERO,1.25,0.12)
-	parcel.visible = false
+
 	customer = group(self,GATE)
 	var sale = stations[4]
 	register(sale)
@@ -504,16 +507,8 @@ func register(sale: Node3D):
 
 func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 	var knife = group(parent,Vector3.ZERO)
-	var length = {"nakiri":0.19,"petty":0.13,"santoku":0.18,"chef":0.22,"yanagi":0.265,"moon":0.23,"cleaver":0.22,"fillet":0.21,"tanto":0.19,"scrap":0.16,"glass":0.14,"lid":0.095}[kind.shape]
-	var width = 0.031 if kind.shape in ["petty","yanagi","fillet"] else 0.049
-	if kind.shape == "cleaver":
-		width = 0.084
-	var tip = {"nakiri":0.83,"petty":0.24,"santoku":0.42,"chef":0.08,"yanagi":0.03,"moon":0.16,"cleaver":0.89,"fillet":0.17,"tanto":0.21,"scrap":0.36,"glass":0.04,"lid":0.7}[kind.shape]
-	var square = kind.shape in ["nakiri","cleaver"]
-	var profile = [
-		Vector2(0,-0.5),Vector2(0.65,-0.5),Vector2(0.96 if square else 0.81,-0.47),
-		Vector2(1,tip-0.5),Vector2(0.984 if square else 0.87,0.44 if square else 0.2),
-		Vector2(0.7,0.47 if square else 0.39),Vector2(0.36,0.494),Vector2(0,0.5)]
+	var length = Edge.LENGTHS[kind.shape]
+	var width = Edge.width_of(kind.shape)
 	if kind.shape == "lid":
 		cyl(knife,Vector3.ZERO,0.051,0.003,STEEL,0.051,0.46).name = "Blade"
 		cyl(knife,Vector3(0,0.002,0),0.046,0.002,"849097",0.046,0.4)
@@ -521,12 +516,7 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 		tab.scale.x = 1.6
 		cyl(knife,Vector3(-0.024,0.008,0),0.009,0.003,BLACK)
 		return knife
-	if kind.shape == "scrap":
-		profile[2] = Vector2(0.74,-0.32)
-		profile[4] = Vector2(0.8,0.48)
-		profile[5] = Vector2(0.64,0.37)
-	if kind.shape == "glass":
-		profile = [Vector2(0,-0.1),Vector2(0.16,-0.5),Vector2(0.77,-0.35),Vector2(1,0.18),Vector2(0.37,0.49),Vector2(0.08,0.32)]
+	var profile = Edge.profile(kind.shape)
 	var steel = SurfaceTool.new()
 	steel.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for face in [-1,1]:
@@ -542,10 +532,12 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 			for v in [a,b,inner_b,a,inner_b,inner_a]:
 				steel.set_color(Color(tint))
 				steel.set_uv(Vector2(v.x/length,v.z/width+0.5))
+				steel.set_uv2(Vector2(v.x/length,0.25 if face == 1 else 0.75))
 				steel.add_vertex(v)
 			for v in [inner_a,inner_b,center]:
 				steel.set_color(Color("929ca3" if kind.shape == "moon" else "b7c1c8"))
 				steel.set_uv(Vector2(v.x/length,v.z/width+0.5))
+				steel.set_uv2(Vector2(v.x/length,0.25 if face == 1 else 0.75))
 				steel.add_vertex(v)
 	steel.generate_normals()
 	var polish = material("ffffff",0.2,"metal").duplicate()
@@ -584,12 +576,120 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 func edge_point(point: Vector2, length: float, width: float, face: float) -> Vector3:
 	return Vector3(point.x*length,face*0.0015 if point.y < -0.4 else 0,point.y*width)
 
-func show_tool(kind: Dictionary, stone_color: String):
-	if tool:
-		tool.free()
-	stone.material_override = material(Color(stone_color).lightened(0.28).to_html(),0,"grit")
-	tool = blade(stations[0],kind)
-	tool.position = Vector3(0,1.106,0)
-	tool.rotation.x = 0.38
-	var blade_shadow = contact(tool,Vector3(0,-0.008,0.003),0.29,0.066)
-	blade_shadow.rotation.x = -0.38
+func collider(parent: CollisionObject3D, center: Vector3, size: Vector3):
+	var shape = BoxShape3D.new()
+	shape.size = size
+	var hitbox = CollisionShape3D.new()
+	hitbox.shape = shape
+	parent.add_child(hitbox)
+	hitbox.position = center
+
+func create_solids():
+	solids = StaticBody3D.new()
+	add_child(solids)
+	collider(solids,Vector3(0,-0.1,0),Vector3(12,0.2,10))
+	collider(solids,Vector3(3.65,-0.08,-7.35),Vector3(5.1,0.2,4.7))
+	collider(solids,Vector3(0,4.1,0),Vector3(12,0.2,10))
+	collider(solids,Vector3(0,2,5),Vector3(12,4,0.18))
+	for x in [-6,6]:
+		collider(solids,Vector3(x,2,0),Vector3(0.18,4,10))
+	for x in [1.15,6.12]:
+		collider(solids,Vector3(x,1.5,-7.4),Vector3(0.15,3,4.85))
+	collider(solids,Vector3(3.65,1.5,-9.75),Vector3(5.1,3,0.15))
+	collider(solids,Vector3(-1.625,2,-5),Vector3(8.75,4,0.2))
+	collider(solids,Vector3(5.475,2,-5),Vector3(1.05,4,0.2))
+	collider(solids,Vector3(3.85,3.2,-5),Vector3(2.2,1.6,0.2))
+	collider(solids,Vector3(-1.45,1.06,-4.8),Vector3(6.25,0.1,0.44))
+
+func house():
+	for id in [0,1,2,4,6]:
+		var stand = stations[id]
+		var width = 3.1 if id == 0 else 2.55
+		var depth = 1.15 if id == 0 else 1.0
+		var body = StaticBody3D.new()
+		stand.add_child(body)
+		collider(body,Vector3(0,0.5,0),Vector3(width,1,depth))
+		if id == 0:
+			collider(body,Vector3(0,1.025,0),Vector3(0.38,0.05,0.17))
+		if id == 1:
+			collider(body,Vector3(0,1.25,-0.17),Vector3(0.72,0.5,0.13))
+			for y in [1.49,1.95]:
+				collider(body,Vector3(0,y,-0.7),Vector3(2.5,0.055,0.46))
+		if id == 2:
+			collider(body,Vector3(0,1.27,0),Vector3(2.24,0.54,0.85))
+	var door_body = AnimatableBody3D.new()
+	door.add_child(door_body)
+	door_body.sync_to_physics = false
+	collider(door_body,Vector3(1.075,1.14,0),Vector3(2.15,2.28,0.075))
+	for pair in [[-3.55,4.9],[3.55,4.9]]:
+		var position = Vector3(pair[0],1.78,0.47)
+		box(self,position,Vector3(pair[1],3.56,0.14),"eee5d5","plaster")
+		box(self,Vector3(pair[0],0.11,0.47),Vector3(pair[1],0.2,0.17),OAK,"wood")
+		collider(solids,position,Vector3(pair[1],3.56,0.14))
+	for x in [-1.1,1.1]:
+		box(self,Vector3(x,1.8,0.47),Vector3(0.09,3.6,0.19),DARK,"wood")
+	box(self,Vector3(0,3.05,0.47),Vector3(2.2,1.1,0.14),"eee5d5","plaster")
+	box(self,Vector3(0,2.48,0.47),Vector3(2.25,0.08,0.18),DARK,"wood")
+	collider(solids,Vector3(0,3.05,0.47),Vector3(2.2,1.1,0.14))
+	room_door = group(self,Vector3(0,0,0.58))
+	box(room_door,Vector3(0,1.2,0),Vector3(2.12,2.4,0.06),"ab825d","wood")
+	for x in [-0.96,0.96]:
+		box(room_door,Vector3(x,1.1,0.038),Vector3(0.06,0.22,0.028),DARK,"metal")
+	var sliding = AnimatableBody3D.new()
+	room_door.add_child(sliding)
+	sliding.sync_to_physics = false
+	collider(sliding,Vector3(0,1.2,0),Vector3(2.12,2.4,0.06))
+	box(self,Vector3(3.86,0.009,-3.81),Vector3(1.75,0.018,1.65),"998774","cloth")
+	for i in 3:
+		box(self,Vector3(5.7,1.82,-3.1-i*0.37),Vector3(0.15,0.16,0.064),BRASS,"metal")
+	box(self,Vector3(5.79,0.44,-3.65),Vector3(0.41,0.88,1.87),OAK,"wood")
+	collider(solids,Vector3(5.79,0.44,-3.65),Vector3(0.41,0.88,1.87))
+	kitchen()
+	var couch = Vector3(4.63,0,4.22)
+	prop(self,"sofa",couch,1.05,PI)
+	collider(solids,couch+Vector3(0,0.2,0),Vector3(1.87,0.4,0.86))
+	collider(solids,couch+Vector3(0,0.56,0.32),Vector3(1.87,0.36,0.2))
+	box(self,Vector3(3.58,0.01,3.1),Vector3(3.68,0.02,2.82),"9ca5a1","cloth")
+	furniture["coffee"] = prop(self,"coffee",Vector3(3.92,0.025,2.35),1,PI/2)
+	furniture["vase"] = prop(self,"vase",Vector3(3.61,0.43,2.36))
+	furniture["plant"] = prop(self,"plant",Vector3(2.61,0,3.89),0.96)
+	for i in 3:
+		var shelf = Vector3(5.71,1.36+i*0.42,2.02)
+		box(self,shelf,Vector3(0.43,0.045,1.9),OAK,"wood")
+		collider(solids,shelf,Vector3(0.43,0.045,1.9))
+		for j in 6:
+			var book = box(self,shelf+Vector3(0,0.145,0.075*j-0.66),Vector3(0.21,0.25,0.062),["6d5444","433e4b","c2a870","5c7364"][j%4])
+			book.rotation.x = 0.04*(j%2)
+
+func kitchen():
+	var counter = group(self,Vector3(-3.58,0,4.57))
+	box(counter,Vector3(0,0.45,0),Vector3(3.76,0.9,0.75),"61766b","wood")
+	box(counter,Vector3(0,0.927,0),Vector3(3.88,0.055,0.8),"c9c9c5","grit")
+	collider(solids,Vector3(-3.58,0.48,4.57),Vector3(3.88,0.96,0.8))
+	for i in 6:
+		var x = i*0.61-1.525
+		box(counter,Vector3(x,0.49,-0.38),Vector3(0.59,0.76,0.025),"89a098","wood")
+		box(counter,Vector3(x,0.775,-0.411),Vector3(0.17,0.018,0.036),STEEL,"metal")
+		box(counter,Vector3(x,1.9,0.18),Vector3(0.59,0.6,0.36),"bda98e","wood")
+		box(counter,Vector3(x,1.672,-0.015),Vector3(0.12,0.016,0.03),BLACK,"metal")
+	collider(solids,Vector3(-3.58,1.9,4.75),Vector3(3.7,0.6,0.36))
+	box(counter,Vector3(-1.1,0.958,0),Vector3(0.74,0.02,0.56),STEEL,"metal")
+	box(counter,Vector3(-1.1,0.972,0),Vector3(0.66,0.01,0.46),"45545a","metal")
+	cyl(counter,Vector3(-1.1,1.081,0.27),0.022,0.245,STEEL,0.022,0.5)
+	cyl(counter,Vector3(-1.1,1.19,0.15),0.02,0.27,STEEL,0.02,0.5).rotation.x = PI/2
+	box(counter,Vector3(1.07,0.965,0),Vector3(0.83,0.018,0.57),BLACK,"metal")
+	for x in [0.88,1.26]:
+		cyl(counter,Vector3(x,0.98,0),0.16,0.014,"475253")
+	furniture["pan"] = prop(counter,"pan",Vector3(1.26,0.996,0),1,0.65)
+	furniture["kettle"] = prop(counter,"kettle",Vector3(-0.42,0.963,0.03),1,0.6)
+	box(self,Vector3(-5.52,0.88,3.4),Vector3(0.76,1.76,0.8),"d4d6d0","metal")
+	box(self,Vector3(-5.12,1.24,3.14),Vector3(0.065,0.41,0.035),BLACK,"metal")
+	box(self,Vector3(-5.13,0.61,3.4),Vector3(0.02,0.024,0.81),BLACK)
+	collider(solids,Vector3(-5.52,0.88,3.4),Vector3(0.76,1.76,0.8))
+	var island = group(self,Vector3(-2.74,0,2.4))
+	box(island,Vector3(0,0.88,0),Vector3(1.74,0.09,0.84),OAK,"wood")
+	for x in [-0.77,0.77]:
+		for z in [-0.33,0.33]:
+			box(island,Vector3(x,0.42,z),Vector3(0.065,0.84,0.065),DARK,"wood")
+	collider(solids,Vector3(-2.74,0.46,2.4),Vector3(1.74,0.92,0.84))
+	furniture["apple"] = prop(island,"apple",Vector3(0.33,0.93,0.08),1.4)

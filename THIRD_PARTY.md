@@ -14,11 +14,16 @@
 | [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01) | Rahul Chaudhary | 포장 상자 |
 | [Food Apple 01](https://polyhaven.com/a/food_apple_01) | Oliver Harries | 진열 및 절삭용 사과. 모델을 두 조각으로 분할하고 절단면 추가 |
 | [Jug 01](https://polyhaven.com/a/jug_01) | Kuutti Siitonen | 물 주전자 |
-| [Wall Clock](https://polyhaven.com/a/wall_clock) | PierreB3D | 게시판 옆 벽시계 |
+| [Wall Clock](https://polyhaven.com/a/wall_clock) | PierreB3D | 공방 벽시계 |
+| [Sofa 02](https://polyhaven.com/a/sofa_02) | Kirill Sannikov | 거실 소파 |
+| [Modern Coffee Table 01](https://polyhaven.com/a/modern_coffee_table_01) | Amin | 이동 가능한 거실 탁자 |
+| [Ceramic Vase 02](https://polyhaven.com/a/ceramic_vase_02) | James Ray Cock | 거실 꽃병 |
+| [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle) | SV Garip | 주방 전기 주전자 |
+| [Brass Pan 01](https://polyhaven.com/a/brass_pan_01) | Rico Cilliers | 주방 프라이팬 |
 | [Wood Floor](https://polyhaven.com/a/wood_floor) | Dimitrios Savva | 바닥, `floor_*` |
 | [Oak Veneer 02](https://polyhaven.com/a/oak_veneer_02) | Jenelle van Heerden | 가구와 칼 손잡이, `oak_*` |
 | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel | 벽, `plaster_*` |
-| [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) | Dario Barresi, Dimitrios Savva | 숫돌과 게시판 표면, `stone_*` |
+| [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) | Dario Barresi, Dimitrios Savva | 숫돌 표면, `stone_*` |
 | [Denim Fabric](https://polyhaven.com/a/denim_fabric) | Rob Tuytel | 작업 매트, 천, 밧줄, `cloth_*` |
 | [Chinese Garden](https://polyhaven.com/a/chinese_garden) | Andreas Mischok | 창밖 풍경, 톤 매핑된 파노라마를 4096×2048로 축소 |
 

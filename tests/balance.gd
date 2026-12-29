@@ -1,67 +1,28 @@
 extends SceneTree
 
 const Model = preload("res://economy.gd")
-const TRIALS = 10000
+const Edge = preload("res://edge.gd")
 
 func _initialize():
-	var game = Model.new()
-	game.rng.seed = 54321
-	var attempts = 0
-	var broken = 0
-	var first_pay = 0
-	var recovery = 0
-	for i in TRIALS:
-		game.reset()
-		game.state.cash = 0
-		while game.state.cash < 90:
-			game.state.visit = 0
-			assert(game.accept(0))
-			var k = game.active()
-			while not k.broken and k.sharp < 44:
-				game.stroke(k)
-				attempts += 1
-			if k.broken:
-				broken += 1
-			var pay = game.settle(game.state.active)
-			if game.state.cash == pay:
-				first_pay += pay
-			recovery += 1
-			assert(game.state.cash >= 0)
-	print("Starter 0 G → 90 G: %d runs, %.2f jobs, %.2f strokes, %d broken, mean first pay %.2f" % [
-		TRIALS,float(recovery)/TRIALS,float(attempts)/TRIALS,broken,float(first_pay)/TRIALS])
-	for goal in [68,84,100]:
-		simulate(game,0,0,goal,false)
-	simulate(game,5,3,160,false)
-	simulate(game,5,3,160,true)
-	simulate(game,5,4,160,true)
+	var m = Model.new()
+	for id in [0,1,2,3,4]:
+		var stone = Model.DATA.stones[id]
+		var k = m.new_knife(0,20)
+		var distance = 0.0
+		for i in 100:
+			for side in 2:
+				m.grind(k,stone,side,[1,1,1,1,1,1,1,1],0.05,18)
+				distance += 0.05
+			if k.sharp>=44:
+				break
+		assert(k.sharp>=44)
+		assert(k.sharp<=stone.limit)
+		print("%s: paired travel %.2f m, quality %d, value %d G" % [stone.name,distance,k.sharp,m.value(k)])
+	for id in Model.DATA.jobs.size():
+		var job = Model.DATA.jobs[id]
+		var item = m.new_knife(job.knife,job.start,id)
+		var max_value = Model.DATA.knives[job.knife].max
+		item.zones = Edge.initial(max_value)
+		assert(m.reward(item)>=job.pay)
+	print("All 12 contracts achievable with an appropriate stone")
 	quit()
-
-func simulate(game, knife: int, stone: int, target: int, upgraded: bool):
-	var broken = 0
-	var strokes = 0
-	var net = 0
-	var bankrupt = 0
-	for i in TRIALS:
-		game.reset()
-		game.state.knives.clear()
-		game.state.active = -1
-		game.state.xp = 300
-		game.state.cash = int(Model.DATA.knives[knife].price)
-		if upgraded:
-			game.state.skills = [0,1,2,3,4,5,6,7]
-		game.state.stone = stone
-		assert(game.buy("knives",knife))
-		game.unpack()
-		game.state.active = 0
-		var k = game.active()
-		while not k.broken and k.sharp < target:
-			game.stroke(k)
-			strokes += 1
-		if k.broken:
-			broken += 1
-		net += game.settle(0) - int(Model.DATA.knives[knife].price)
-		assert(game.state.cash >= 0)
-		if game.state.cash == 0:
-			bankrupt += 1
-	print("knife %d, stone %d, target %d, upgraded %s: broken %.2f%%, zero cash %.2f%%, %.2f strokes, mean net %.1f G" % [
-		knife,stone,target,upgraded,broken*100.0/TRIALS,bankrupt*100.0/TRIALS,float(strokes)/TRIALS,float(net)/TRIALS])

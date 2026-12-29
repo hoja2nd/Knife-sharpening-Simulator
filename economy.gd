@@ -1,28 +1,30 @@
 extends RefCounted
 
+const Edge = preload("res://edge.gd")
 const DATA = preload("res://catalog.json").data
 const RULES = DATA.rules
 const SAVE = "user://workshop.json"
 var state: Dictionary
-var rng := RandomNumberGenerator.new()
+var protected_save := false
 
 func _init():
-	rng.randomize()
 	reset()
 
 func reset():
 	state = {
 		"cash": 240, "xp": 0, "stones": [0], "stone": 0,
-		"skills": [], "materials": [2,2,2,2], "orders": [], "visit": 0,
+		"version": 2, "placements": {}, "skills": [], "materials": [2,2,2,2], "orders": [], "visit": 0,
 		"knives": [new_knife(0, 20)], "active": 0, "completed": 0,
 		"volume": 0.65, "shadows": true, "sensitivity": 1.0, "intro": true
 	}
 
 func new_knife(id: int, sharp: int, job := -1) -> Dictionary:
 	return {"id": id, "sharp": sharp, "job": job, "broken": false,
-		"strokes": 0, "failures": 0, "chain": 0}
+		"zones":Edge.initial(sharp),"best":float(sharp),"earned":0.0}
 
 func save(path := SAVE) -> bool:
+	if protected_save:
+		return false
 	var file = FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if not file:
 		return false
@@ -33,9 +35,18 @@ func save(path := SAVE) -> bool:
 func load_game(path := SAVE) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
+	protected_save = true
 	var restored = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not restored is Dictionary:
 		return false
+	if int(restored.get("version",1)) > 2:
+		return false
+	if not restored.has("version"):
+		var backup = path+".v1.bak"
+		if not FileAccess.file_exists(backup) and DirAccess.copy_absolute(path,backup) != OK:
+			return false
+		restored.version = 2
+		restored.placements = {}
 	if restored.has("totems"):
 		var prices = [130,150,210,240,320]
 		for id in restored.totems:
@@ -61,9 +72,19 @@ func load_game(path := SAVE) -> bool:
 			for i in restored[key].size():
 				restored[key][i] = int(restored[key][i])
 	for knife in restored.knives:
-		for key in ["id","sharp","job","strokes","failures","chain"]:
+		for key in ["id","sharp","job"]:
 			knife[key] = int(knife[key])
+		if not knife.has("zones"):
+			knife.zones = Edge.initial(knife.sharp)
+			knife.best = float(knife.sharp)
+			knife.earned = 0.0
+		for old_key in ["strokes","chain","failures"]:
+			knife.erase(old_key)
+		if knife.zones.size()!=Edge.SIDES or knife.zones.any(func(face): return face.size()!=Edge.ZONES):
+			return false
+		knife.sharp = roundi(Edge.evaluate(knife.zones).quality)
 	state = restored
+	protected_save = false
 	return true
 
 func active() -> Dictionary:
@@ -95,53 +116,56 @@ func value(k: Dictionary, sharp := -1) -> int:
 	var price = n.price * 0.5 + (n.top - n.price * 0.5) * progress
 	return int(round(price + maxf(0, price - n.price) * effect("sale") / 100.0))
 
-func reward(k: Dictionary, sharp := -1) -> int:
-	if k.broken:
-		return 0
+func assessment(k: Dictionary, job_id: int) -> Dictionary:
+	var job = DATA.jobs[job_id]
+	var info = Edge.evaluate(k.zones)
+	var flaws = info.uneven + info.balance
+	var penalty = maxf(0,flaws-job.tolerance)*job.eyes
+	var score = maxf(0,info.quality-penalty)
+	var satisfaction = clampi(roundi(100*score/job.target),0,100)
+	return {"score":score,"satisfaction":satisfaction,"penalty":penalty,"accepted":score>=job.target and not k.broken}
+
+func reward(k: Dictionary) -> int:
 	var job = DATA.jobs[k.job]
-	var level = k.sharp if sharp < 0 else sharp
-	if level < job.target:
+	var grade = assessment(k,k.job)
+	if not grade.accepted:
 		return 0
-	return int(round(job.pay * (1 + (level - job.target) / spec(k).max) * (1 + effect("pay") / 100.0)))
+	return roundi(job.pay * (1 + (grade.score-job.target)/spec(k).max) * (1 + effect("pay")/100.0))
 
-func payout(k: Dictionary, sharp := -1) -> int:
-	return value(k, sharp) if k.job < 0 else reward(k, sharp)
+func payout(k: Dictionary) -> int:
+	return value(k) if k.job < 0 else reward(k)
 
-func prediction(k: Dictionary) -> Dictionary:
-	var n = spec(k)
-	var stone = DATA.stones[state.stone]
-	var limit = mini(n.max, stone.limit)
-	var ratio = k.sharp / n.max
-	var bonus = effect("bonus") + (effect("refine") if ratio >= 0.8 else 0)
-	var raw = RULES.base - n.difficulty - RULES.curve * ratio ** 2 + stone.bonus
-	var chance = clampi(roundi(raw + bonus), RULES.min, RULES.cap)
-	var gain = stone.gain + effect("gain")
-	var loss = maxi(1, stone.loss - effect("loss"))
-	var risk = RULES.streak[mini(k.failures, RULES.streak.size()-1)]
-	risk += RULES.break_curve * ratio ** 2
-	risk = clampf(risk * stone.stress * (100 - effect("guard")) / 100.0, 0, 100)
-	return {"ready": not k.broken and k.sharp < limit, "chance": chance,
-		"bonus":bonus, "gain":mini(gain, limit-k.sharp), "loss":mini(loss,k.sharp),
-		"risk":risk, "break_chance":risk * (100-chance) / 100.0, "limit": limit}
+func stability(k: Dictionary) -> float:
+	return Edge.stability(effect("steady")+effect("refine"),spec(k).difficulty)
 
-func stroke(k: Dictionary) -> String:
-	var p = prediction(k)
-	if not p.ready:
-		return ""
-	k.strokes += 1
-	if rng.randf() * 100 < p.chance:
-		k.sharp += p.gain
-		k.failures = 0
-		k.chain += 1
-		state.xp += 1
-		return "success"
-	k.sharp -= p.loss
-	k.chain = 0
-	k.failures += 1
-	if rng.randf() * 100 < p.risk:
-		k.broken = true
-		return "broken"
-	return "miss"
+func tolerance(stone: Dictionary) -> float:
+	return stone.range + effect("guard")
+
+func grind(k: Dictionary, stone: Dictionary, side: int, coverage: Array, distance: float, angle: float) -> float:
+	if k.broken or distance<=0:
+		return 0.0
+	var error = absf(angle-Edge.ANGLE)
+	var safe = tolerance(stone)
+	var limit = minf(spec(k).max,stone.limit)
+	var rate = stone.rate * (1+effect("gain")/100.0) * (1.0-0.32*error/safe)
+	if error > safe:
+		rate = -stone.loss * (1-effect("loss")/100.0) * minf(1.5,(error-safe)/4.0)
+	var change = 0.0
+	for i in Edge.ZONES:
+		var old = k.zones[side][i]
+		var amount = rate * distance * 8.0 * coverage[i]
+		var next = clampf(old+amount,0,maxf(limit,old))
+		k.zones[side][i] = next
+		change += next-old
+	if change != 0:
+		var info = Edge.evaluate(k.zones)
+		k.sharp = roundi(info.quality)
+		if info.mean > k.best:
+			k.earned += (info.mean-k.best)/6
+			k.best = info.mean
+			state.xp += int(k.earned)
+			k.earned -= int(k.earned)
+	return change
 
 func ordered(group: String, id: int) -> bool:
 	for order in state.orders:
@@ -247,5 +271,8 @@ func cut(k: Dictionary, id: int, force: float, fresh: bool) -> Dictionary:
 	if fresh:
 		state.materials[id] -= 1
 	var wear = mini(k.sharp,item.wear)
-	k.sharp -= wear
+	for side in k.zones:
+		for i in Edge.ZONES:
+			side[i] = maxf(0,side[i]-wear)
+	k.sharp = roundi(Edge.evaluate(k.zones).quality)
 	return {"quality":quality,"wear":wear,"ratio":ratio}

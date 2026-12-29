@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const DATA = preload("economy.gd").DATA
+const Edge = preload("edge.gd")
 const NAMES = preload("workshop.gd").NAMES
 const PAPER = "f8f8f5"
 const MUTE = "c9ced0"
@@ -18,8 +19,13 @@ var hint: Label
 var wallet: Label
 var toast: Label
 var toast_timer: Timer
-var controls := []
-var work_button: Button
+var quality_label: Label
+var contact_label: Label
+var angle_label: Label
+var balance_label: Label
+var inspect_panel: PanelContainer
+var readout: Label
+var money_label: Label
 var charge_meter: ProgressBar
 var menu_body: VBoxContainer
 var tab := 0
@@ -66,8 +72,7 @@ func notify(message: String):
 	toast_timer.start(2.2)
 
 func clear():
-	controls.clear()
-	work_button = null
+	inspect_panel = null
 	charge_meter = null
 	menu_panel = null
 	tabs = null
@@ -154,7 +159,7 @@ func walk():
 	if k:
 		var name = game.spec(k).name + ("   /   의뢰" if k.job >= 0 else "   /   소장")
 		text(info,name,21)
-		var status = "파손" if k.broken else "절삭력  %.1f   ·   날카로움  %d" % [game.cutting_power(k),k.sharp]
+		var status = "파손" if k.broken else "절삭력  %.1f   ·   품질  %d" % [game.cutting_power(k),k.sharp]
 		text(info,status,18,RED if k.broken else MUTE)
 	else:
 		text(info,"빈손   ·   I  보관함",21)
@@ -171,7 +176,7 @@ func walk():
 	place(bottom,Vector2(0.5,1),Vector2(-430,-110),Vector2(860,0))
 	var column = stack(bottom,false,5)
 	banner = text(column,"",22,GOLD)
-	hint = text(column,"WASD  이동    좌클릭  휘두르기    우클릭  놓기 / 길게  던지기    Tab  기술    I  보관함",18,MUTE)
+	hint = text(column,"WASD  이동    E  사용    F  집기    좌클릭  휘두르기    우클릭  던지기    Tab  기술    I  보관함",18,MUTE)
 	for label in [banner,hint]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gauge = panel(root,BG,10)
@@ -191,27 +196,34 @@ func show_charge(power: float):
 	charge_meter.value = power
 	banner.text = "손을 떼면 놓기" if power < app.DROP_TIME else "던지기   %d%%" % int(power*100)
 	if power >= 1.0:
-		banner.text = "최대 강도   ·   손을 떼면 꽂힙니다"
+		banner.text = "최대 강도   ·   손을 떼면 꽂힙니다" if not app.carried else "최대 강도   ·   손을 떼면 던집니다"
 
 func prompt(id: int):
 	if app.charge >= 0:
 		return
-	if app.carried_piece:
-		banner.text = "F    물체 내려놓기"
-	elif app.focus_item in app.pieces:
-		var item = DATA.materials[app.focus_item.kind]
+	if app.carried:
+		banner.text = "F  놓기    휠  거리    R + 마우스  회전    우클릭  던지기"
+		if app.carried == app.parcel:
+			banner.text = "E  열기    "+banner.text
+	elif app.focus_item and app.focus_item.has_meta("stone_id"):
+		var stone = DATA.stones[app.focus_item.get_meta("stone_id")]
+		banner.text = "%s    E  연마    F  옮기기" % stone.name if app.held else stone.name+"    F  옮기기"
+	elif app.focus_item and app.focus_item.has_meta("piece"):
+		var item = DATA.materials[app.focus_item.get_meta("piece").kind]
 		banner.text = "%s   ·   기준 %d     F  옮기기     좌클릭  자르기" % [item.name,item.need] if app.held else item.name+"   ·   F  옮기기"
-	elif app.focus_item and not app.held:
+	elif app.parcel and app.focus_item == app.parcel:
+		banner.text = "E    택배 열기   ·   상품 %d개    F  옮기기" % game.state.orders.size()
+	elif app.focus_item and app.focus_item.has_meta("label"):
+		banner.text = app.focus_item.get_meta("label")+"   ·   F  집기"
+	elif app.focus_item and app.focus_item.has_meta("knife"):
 		banner.text = "E    칼 줍기"
 	elif id == 3:
 		banner.text = "E    %s 손님과 대화" % DATA.jobs[game.visitor_job()].client
-	elif id == 5:
-		banner.text = "E    택배 열기   ·   상품 %d개" % game.state.orders.size()
 	elif id >= 0:
 		banner.text = "E    %s" % NAMES[id]
 		if id == 0 and game.state.intro and app.held:
 			banner.text += "   ·   첫 연마 시작"
-	elif app.parcel.visible:
+	elif app.parcel and app.parcel.visible:
 		banner.text = "문 앞 마당에 택배가 도착했습니다"
 	elif not app.held and game.job_index() < 0:
 		banner.text = "I  보관함에서 칼을 꺼내거나 손님에게 의뢰를 받으세요"
@@ -244,111 +256,81 @@ func focus():
 	clear()
 	var k = game.active()
 	var n = game.spec(k)
-	var left = panel(root,BG,16)
-	place(left,Vector2.ZERO,Vector2(22,22),Vector2(303,0))
-	left.mouse_filter = Control.MOUSE_FILTER_STOP
-	var col = stack(left,false,8)
-	text(col,n.name,27)
-	text(col,"%s   ·   난이도 %d" % [n.metal,n.difficulty],18,MUTE)
-	rule(col)
-	stat(col,"날카로움","%d / %d" % [k.sharp,n.max],PAPER,22)
-	var meter = ProgressBar.new()
-	col.add_child(meter)
-	meter.custom_minimum_size = Vector2(0,12)
-	meter.max_value = n.max
-	meter.value = k.sharp
-	meter.show_percentage = false
-	meter.add_theme_stylebox_override("background",style(LINE,1,0))
-	meter.add_theme_stylebox_override("fill",style(MINT,1,0))
+	var block = panel(root,BG,14)
+	place(block,Vector2.ZERO,Vector2(22,22),Vector2(290,0))
+	var info = stack(block,false,5)
+	text(info,n.name,25)
+	quality_label = text(info,"",22,MINT)
+	money_label = text(info,"",18,GOLD)
+	var right = panel(root,BG,14)
+	place(right,Vector2.RIGHT,Vector2(-323,22),Vector2(301,0))
+	var gauge = stack(right,false,5)
+	var stone = DATA.stones[app.grinding_stone.get_meta("stone_id")]
+	text(gauge,stone.name+"   ·   한계 %d" % stone.limit,19)
+	angle_label = text(gauge,"",23,MINT)
+	contact_label = text(gauge,"",18)
+	inspect_panel = panel(root,BG,14)
+	place(inspect_panel,Vector2.ZERO,Vector2(22,190),Vector2(360,0))
+	var inspection = stack(inspect_panel,false,7)
+	text(inspection,"날 검사   ·   손잡이 → 끝",21,GOLD)
+	readout = text(inspection,"",18)
+	balance_label = text(inspection,"",17,MUTE)
+	inspect_panel.hide()
+	var bottom = panel(root,BG,12)
+	place(bottom,Vector2(0.5,1),Vector2(-440,-109),Vector2(880,0))
+	var bar = stack(bottom,false,4)
+	banner = text(bar,"",20,PAPER)
+	hint = text(bar,"휠  각도    우클릭 + 이동  자세    F  뒤집기    Q  검사    R  정렬    Esc  종료",18,MUTE)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	update_work()
+
+func inspect(on: bool):
+	inspect_panel.visible = on
+
+func update_work():
+	var k = game.active()
+	var info = Edge.evaluate(k.zones)
+	var stone = DATA.stones[app.grinding_stone.get_meta("stone_id")]
+	var tolerance = game.tolerance(stone)
+	var error = absf(app.actual_angle-Edge.ANGLE)
+	var safe = error <= tolerance
+	var covered = app.coverage.filter(func(v): return v>0).size()
+	quality_label.text = "품질  %.1f / %d" % [info.quality,game.spec(k).max]
 	if k.job >= 0:
 		var job = DATA.jobs[k.job]
-		stat(col,job.client,"목표 %d" % job.target,GOLD)
-		stat(col,"반환 보수","%d G" % game.reward(k),GOLD,22)
+		money_label.text = "%s   ·   목표 %d   ·   %d G" % [job.client,job.target,game.reward(k)]
 	else:
-		stat(col,"현재 가치","%d G" % game.value(k),GOLD,23)
-		stat(col,"구매가","%d G" % n.price,MUTE)
-	rule(col)
-	stat(col,"총 연마","%d회" % k.strokes)
-	if k.chain >= 2:
-		stat(col,"연속 성공","%d회" % k.chain,MINT)
-	var right = panel(root,BG,16)
-	place(right,Vector2.RIGHT,Vector2(-336,22),Vector2(314,0))
-	right.mouse_filter = Control.MOUSE_FILTER_STOP
-	var info = stack(right,false,8)
-	work_info(info,k,n)
-	var bottom = panel(root,BG,12)
-	place(bottom,Vector2(0.5,1),Vector2(-312,-119),Vector2(624,0))
-	bottom.mouse_filter = Control.MOUSE_FILTER_STOP
-	var bar = stack(bottom,false,6)
-	var row = stack(bar,true,8)
-	var active = game.prediction(k).ready
-	work_button = button(row,"한 번 더 연마  ·  Space",app.request_action,active,true)
-	work_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	work_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(row,"중단  ·  Esc",app.leave)
-	banner = text(bar,"",19,PAPER)
-	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if app.result:
-		banner.text = app.result + "    " + app.detail
-		banner.add_theme_color_override("font_color",Color(RED if app.result in ["삐끗","칼 파손","미절단"] else MINT))
-	elif active:
-		banner.text = "칼을 클릭하거나 Space를 눌러 연마하세요"
+		money_label.text = "판매가   %d G" % game.value(k)
+	angle_label.text = "%.1f°   /   18° ± %.1f°" % [app.actual_angle,tolerance]
+	angle_label.add_theme_color_override("font_color",Color(MINT if safe else RED))
+	contact_label.text = "%s면   ·   접촉 %d / %d" % ["앞" if app.side == 0 else "뒷",covered,Edge.ZONES]
+	if not app.down:
+		banner.text = "왼쪽 버튼을 누른 채 숫돌 위로 칼을 움직이세요"
+	elif covered == 0:
+		banner.text = "숫돌 밖   ·   칼을 가운데로 옮기세요"
+	elif not safe:
+		banner.text = "각도 이탈   ·   휠로 각도를 맞추세요. 이대로 움직이면 날이 손상됩니다."
 	else:
-		banner.text = "여기까지 연마한 칼을 판매하거나 보관할 수 있습니다"
-	if app.action:
-		busy(true)
-
-func work_info(info: Control, k: Dictionary, n: Dictionary):
-	var stone = DATA.stones[game.state.stone]
-	var p = game.prediction(k)
-	text(info,stone.name,22)
-	var p_limit = "한계 %d" % p.limit
-	if p.limit == n.max:
-		p_limit += "   ·   최대치까지 가능"
-	text(info,p_limit,18,MUTE)
-	rule(info)
-	if p.ready:
-		stat(info,"성공률","%d%%" % p.chance,MINT,28)
-		var now = game.payout(k)
-		var up = game.payout(k,k.sharp+p.gain)-now
-		var down = game.payout(k,k.sharp-p.loss)-now
-		stat(info,"성공","+%d   /   %+d G" % [p.gain,up],MINT,20)
-		stat(info,"실패","−%d   /   %+d G" % [p.loss,down],RED,20)
-		stat(info,"파손 위험","%.2f%%" % p.break_chance,RED,21)
-		stat(info,"연속 실패","%d회" % k.failures)
-		stat(info,"실패 시 파손","%.1f%%" % p.risk,MUTE)
-		if p.bonus != 0 or stone.bonus != 0:
-			text(info,"숫돌 %+d%%p  ·  기술 %+d%%p" % [stone.bonus,p.bonus],17,MUTE)
-	else:
-		var reason = "칼 파손" if k.broken else ("최대 날카로움" if k.sharp >= n.max else "더 높은 한계의 숫돌 필요")
-		text(info,reason,20,RED)
-	rule(info)
-	var actions = stack(info,true,6)
-	var choose = button(actions,"숫돌 교체",func(): app.open_menu(7),not k.broken)
-	choose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.append(choose)
-	var select = button(actions,"칼 선택",func(): app.open_menu(2))
-	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.append(select)
-	if k.job >= 0:
-		var label = "손님에게 반환하러 가기   ·   %d G" % game.reward(k) if game.reward(k)>0 else "공방으로 돌아가기"
-		controls.append(button(info,label,app.leave,true,game.reward(k)>0))
-	else:
-		controls.append(button(info,"파손 정리" if k.broken else "판매대 열기",func(): app.open_menu(4)))
-
-func busy(on: bool):
-	for control in controls:
-		control.disabled = on
-	if work_button:
-		work_button.disabled = on or not game.prediction(game.active()).ready
-		if not on and game.active().broken:
-			controls[0].disabled = true
-		work_button.text = "결과 확인 중" if on else "한 번 더 연마  ·  Space"
-		if app.action == "stroke":
-			work_button.text = "연마 중"
-			banner.text = "숫돌 위로 칼날을 움직이는 중"
-			banner.add_theme_color_override("font_color",Color(PAPER))
-
+		banner.text = "접촉 중   ·   칼을 움직여 날 전체를 고르게 다듬으세요"
+	banner.add_theme_color_override("font_color",Color(RED if app.down and not safe else PAPER))
+	if app.inspecting:
+		var lines = []
+		for i in 2:
+			var amounts = PackedStringArray()
+			for value in k.zones[i]:
+				amounts.append("%d" % roundi(value))
+			lines.append(("앞" if i == 0 else "뒤")+"   "+ "  ".join(amounts))
+		readout.text = "\n".join(lines)
+		balance_label.text = "구역 편차 %.1f   ·   양면 차이 %.1f" % [info.uneven,info.balance]
+		if game.effect("guide"):
+			var indices = PackedStringArray()
+			for i in Edge.ZONES:
+				if app.coverage[i] > 0:
+					indices.append(str(i+1))
+			balance_label.text += "\n접촉 구역   "+(" ".join(indices) if not indices.is_empty() else "없음")
+			if k.job >= 0:
+				balance_label.text += "\n손님 평가 %.1f   ·   만족도 %d%%" % [game.assessment(k,k.job).score,game.assessment(k,k.job).satisfaction]
 
 func menu(id: int):
 	clear()
@@ -366,7 +348,7 @@ func menu(id: int):
 	text(head,title,30)
 	spacer(head)
 	wallet = text(head,balance(),18,GOLD)
-	if id == 7 or app.resume_work:
+	if app.resume_work:
 		button(head,"작업대로 돌아가기",app.focus,true,true)
 	else:
 		button(head,"닫기   Esc",app.leave)
@@ -447,17 +429,19 @@ func shop(group: String):
 		var chosen = false
 		match group:
 			"knives":
-				desc = "%s   ·   최대 날카로움 %d   ·   절삭력 ×%.2f   ·   난이도 %d   ·   최대 가치 %d G" % [item.metal,item.max,item.get("power",1.0),item.difficulty,item.top]
+				desc = "%s   ·   최대 품질 %d   ·   절삭력 ×%.2f   ·   난이도 %d   ·   최대 가치 %d G" % [item.metal,item.max,item.get("power",1.0),item.difficulty,item.top]
 			"stones":
 				chosen = i == game.state.stone
-				desc = "상승 +%d   ·   성공률 %+d%%p   ·   한계 %d   ·   손실 −%d   ·   파손 ×%.2f" % [item.gain,item.bonus,item.limit,item.loss,item.stress]
+				desc = "가공 속도 %d   ·   허용 각도 ±%.1f°   ·   한계 %d   ·   손상 %d" % [item.rate,game.tolerance(item),item.limit,item.loss]
 			"materials":
-				desc = "보유 %d개   ·   절단 기준 %d   ·   날카로움 −%d" % [game.state.materials[i],item.need,item.wear]
+				desc = "보유 %d개   ·   절단 기준 %d   ·   품질 −%d" % [game.state.materials[i],item.need,item.wear]
 		var line = row(item.name,desc,chosen)
 		if chosen:
-			text(line,"사용 중",19,MINT)
+			text(line,"선택 중",19,MINT)
+			if group == "stones":
+				button(line,"작업대에 놓기",change_stone.bind(i))
 		elif group == "stones" and i in game.state.stones:
-			button(line,"교체",change_stone.bind(i))
+			button(line,"작업대에 놓기",change_stone.bind(i))
 		elif group == "stones" and game.ordered(group,i):
 			text(line,"배송 완료",18,MINT)
 		elif game.state.xp < item.get("unlock",0):
@@ -469,33 +453,31 @@ func shop(group: String):
 
 func buy(group: String,id: int):
 	if game.buy(group,id):
-		app.parcel.show()
+		app.deliver()
 		app.save()
 		app.play("cash")
 		notify("문 앞에 도착   ·   "+DATA[group][id].name)
 		refresh()
 
 func change_stone(id: int):
-	game.state.stone = id
+	app.mount_stone(id)
 	app.save()
-	if app.station_id == 7:
-		app.focus()
-	else:
-		refresh()
+	refresh()
 
 func knife_desc(k: Dictionary) -> String:
 	var n = game.spec(k)
 	var name = "파손" if k.broken else ("가치 %d G" % game.value(k) if k.job < 0 else "목표 %d   ·   보수 %d G" % [DATA.jobs[k.job].target,game.reward(k)])
-	return "%s   ·   날카로움 %d / %d   ·   %s   ·   연마 %d회" % [n.metal,k.sharp,n.max,name,k.strokes]
+	return "%s   ·   품질 %d / %d   ·   %s   ·   양면 차이 %.1f" % [n.metal,k.sharp,n.max,name,Edge.evaluate(k.zones).balance]
 
 func inventory():
-	text(menu_body,"칼을 꺼내 들고 작업대에서 E를 누르세요. 떨어뜨린 칼은 직접 주울 수 있습니다.",19,GOLD)
+	text(menu_body,"칼을 꺼내 들고 숫돌을 바라보며 E를 누르세요. 놓은 칼은 직접 줍거나 회수할 수 있습니다.",19,GOLD)
 	for i in game.state.knives.size():
 		var k = game.state.knives[i]
 		var name = game.spec(k).name + ("   ·   "+DATA.jobs[k.job].client if k.job >= 0 else "   ·   소장")
 		var line = row(name,knife_desc(k),i == game.state.active)
 		if k.has("place"):
 			text(line,"마당에 놓임" if k.place[2]<-5 else "공방에 놓임",18,MUTE)
+			button(line,"회수",app.recover_knife.bind(i))
 		elif k.broken:
 			if k.job < 0:
 				button(line,"정리",settle.bind(i))
@@ -507,8 +489,10 @@ func inventory():
 			button(line,"손에 들기",select_knife.bind(i),true,true)
 	if game.state.knives.is_empty():
 		text(menu_body,"보관함이 비어 있습니다. 손님에게 의뢰를 받거나 컴퓨터에서 주문하세요.",20,MUTE)
-	if app.parcel.visible:
-		text(menu_body,"문 앞 택배   ·   상품 %d개" % game.state.orders.size(),20,GOLD)
+	if app.parcel and app.parcel.visible:
+		text(menu_body,"택배   ·   상품 %d개" % game.state.orders.size(),20,GOLD)
+	button(menu_body,"물체 위치 복구   ·   숫돌, 가구, 재료, 택배",app.recover_objects)
+	button(menu_body,"숫돌 관리",app.open_menu.bind(7))
 
 func select_knife(i: int):
 	game.state.active = i
@@ -557,15 +541,19 @@ func jobs():
 	var kind = DATA.knives[job.knife]
 	var index = game.job_index()
 	text(menu_body,job.client+" 손님",26,GOLD)
+	text(menu_body,job.request,20,MUTE)
+	text(menu_body,"안목 %s   ·   허용 편차 %d   ·   기본 보수 %d G" % ["높음" if job.eyes>0.6 else ("보통" if job.eyes>0 else "전체 품질 중심"),job.tolerance,job.pay],18,GOLD)
 	text(menu_body,"“%s의 날을 %d까지 갈아 주세요.”" % [kind.name,job.target],22)
 	if index < 0:
-		var line = row(kind.name,"%s   ·   날카로움 %d → %d   ·   기본 보수 %d G" % [kind.metal,job.start,job.target,job.pay])
+		var line = row(kind.name,"%s   ·   품질 %d → %d   ·   기본 보수 %d G" % [kind.metal,job.start,job.target,job.pay])
 		button(line,"의뢰품 받기",accept.bind(id),true,true)
 		text(menu_body,"받은 칼을 들고 작업대로 가세요. 현재 들고 있는 칼은 보관함에 들어갑니다.",19,MUTE)
 		button(menu_body,"다음 손님 맞이하기",decline)
 	else:
 		var k = game.state.knives[index]
 		var line = row(kind.name,knife_desc(k),true)
+		var grade = game.assessment(k,id)
+		text(menu_body,"평가 %.1f / %d   ·   만족도 %d%%   ·   불균일 감점 %.1f" % [grade.score,job.target,grade.satisfaction,grade.penalty],20,MINT if grade.accepted else RED)
 		if k.has("place"):
 			text(line,"놓아둔 의뢰품을 먼저 주워 주세요",18,RED)
 		elif game.reward(k)>0:
@@ -584,7 +572,7 @@ func decline():
 
 func accept(id: int):
 	if game.accept(id):
-		app.client_item.hide()
+		app.handover()
 		app.update_hand()
 		app.save()
 		app.leave()
