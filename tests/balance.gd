@@ -14,6 +14,7 @@ func _initialize():
 		game.reset()
 		game.state.cash = 0
 		while game.state.cash < 90:
+			game.state.visit = 0
 			assert(game.accept(0))
 			var k = game.active()
 			while not k.broken and k.sharp < 44:
@@ -48,9 +49,10 @@ func simulate(game, knife: int, stone: int, target: int, upgraded: bool):
 		game.state.cash = int(Model.DATA.knives[knife].price)
 		if upgraded:
 			game.state.skills = [0,1,2,3,4,5,6,7]
-			game.state.equipped = [0,4]
 		game.state.stone = stone
 		assert(game.buy("knives",knife))
+		game.unpack()
+		game.state.active = 0
 		var k = game.active()
 		while not k.broken and k.sharp < target:
 			game.stroke(k)
@@ -63,4 +65,3 @@ func simulate(game, knife: int, stone: int, target: int, upgraded: bool):
 			bankrupt += 1
 	print("knife %d, stone %d, target %d, upgraded %s: broken %.2f%%, zero cash %.2f%%, %.2f strokes, mean net %.1f G" % [
 		knife,stone,target,upgraded,broken*100.0/TRIALS,bankrupt*100.0/TRIALS,float(strokes)/TRIALS,float(net)/TRIALS])
-

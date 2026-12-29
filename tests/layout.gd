@@ -49,10 +49,10 @@ func run():
 		await inspect_layout()
 		app.enter(6)
 		await inspect_layout()
-		for id in [-1,1,2,3,4,5,7,8]:
+		for id in [-1,1,2,3,4,7,8]:
 			app.open_menu(id)
 			await inspect_layout()
-			if id in [1,5]:
+			if id == 1:
 				app.ui.change_tab(1)
 				await inspect_layout()
 			if id == 1:

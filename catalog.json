@@ -5,7 +5,13 @@
     {"name":"산토쿠","metal":"VG-10","price":380,"top":2100,"max":120,"difficulty":6,"unlock":40,"shape":"santoku","handle":"bf8749"},
     {"name":"셰프 나이프","metal":"독일 합금강","price":880,"top":5500,"max":130,"difficulty":9,"unlock":90,"shape":"chef","handle":"262d32"},
     {"name":"야나기바","metal":"백지강","price":1850,"top":13400,"max":145,"difficulty":12,"unlock":165,"shape":"yanagi","handle":"7d3a30"},
-    {"name":"월광","metal":"다마스쿠스강","price":4200,"top":36000,"max":160,"difficulty":13,"unlock":280,"shape":"moon","handle":"183c48"}
+    {"name":"월광","metal":"다마스쿠스강","price":4200,"top":36000,"max":160,"difficulty":13,"unlock":280,"shape":"moon","handle":"183c48"},
+    {"name":"중식도","metal":"탄소강","price":260,"top":1180,"max":110,"difficulty":4,"unlock":15,"shape":"cleaver","handle":"774738","power":1.18},
+    {"name":"필레 나이프","metal":"스웨덴강","price":540,"top":3100,"max":125,"difficulty":8,"unlock":60,"shape":"fillet","handle":"473833","power":1.08},
+    {"name":"단도","metal":"공구강","price":1450,"top":8800,"max":140,"difficulty":11,"unlock":130,"shape":"tanto","handle":"384039","power":1.12},
+    {"name":"쓰레기 칼","metal":"고철","max":78,"difficulty":4,"unlock":0,"shape":"scrap","handle":"745341","power":0.88,"job_only":true},
+    {"name":"캔 뚜껑","metal":"알루미늄","max":70,"difficulty":6,"unlock":0,"shape":"lid","handle":"b5babc","power":0.78,"job_only":true},
+    {"name":"유리 조각","metal":"유리","max":95,"difficulty":8,"unlock":30,"shape":"glass","handle":"538881","power":1.1,"job_only":true}
   ],
   "stones": [
     {"name":"기본 숫돌","price":0,"gain":8,"bonus":0,"limit":100,"loss":6,"stress":1.0,"color":"497a74"},
@@ -20,7 +26,13 @@
     {"client":"도시락 공방","knife":2,"start":34,"target":88,"pay":280},
     {"client":"호텔 주방","knife":3,"start":40,"target":104,"pay":460},
     {"client":"초밥집","knife":4,"start":48,"target":125,"pay":740},
-    {"client":"수집가","knife":5,"start":56,"target":148,"pay":1300}
+    {"client":"수집가","knife":5,"start":56,"target":148,"pay":1300},
+    {"client":"고물상","knife":9,"start":12,"target":36,"pay":95},
+    {"client":"캠핑객","knife":10,"start":8,"target":32,"pay":110},
+    {"client":"유리 공방","knife":11,"start":18,"target":54,"pay":180},
+    {"client":"중화요리점","knife":6,"start":30,"target":78,"pay":210},
+    {"client":"생선 가게","knife":7,"start":35,"target":93,"pay":390},
+    {"client":"골동품상","knife":8,"start":41,"target":116,"pay":640}
   ],
   "skills": [
     {"name":"고른 압력","effect":"bonus","value":5,"desc":"성공률 +5%p","needs":-1,"cost":1},
@@ -32,18 +44,12 @@
     {"name":"감정사","effect":"sale","value":12,"desc":"판매 시 연마 수익 +12%","needs":-1,"cost":1},
     {"name":"단골 관리","effect":"pay","value":20,"desc":"의뢰 보수 +20%","needs":6,"cost":2}
   ],
-  "totems": [
-    {"name":"학","effect":"bonus","value":6,"desc":"성공률 +6%p","price":130},
-    {"name":"거북","effect":"loss","value":3,"desc":"실패 손실 −3","price":150},
-    {"name":"여우","effect":"chain","value":3,"desc":"직전 2회 연속 성공 시 상승 +3","price":210},
-    {"name":"곰","effect":"guard","value":35,"desc":"파손 확률 35% 감소","price":240},
-    {"name":"달","effect":"refine","value":10,"desc":"날카로움 80% 이상 성공률 +10%p","price":320}
-  ],
+  "visits": [0,6,7,1,9,2,8,10,3,11,4,5],
   "materials": [
     {"name":"종이","price":4,"need":30,"wear":0},
     {"name":"오이","price":8,"need":50,"wear":1},
     {"name":"사과","price":12,"need":72,"wear":2},
     {"name":"밧줄","price":20,"need":95,"wear":3}
   ],
-  "rules":{"base":96,"curve":65,"min":12,"cap":98,"break_curve":9,"streak":[0,9,27,56,84],"value_curve":3,"xp_step":20,"job_xp":12,"slots":2}
+  "rules":{"base":96,"curve":65,"min":12,"cap":98,"break_curve":9,"streak":[0,9,27,56,84],"value_curve":3,"xp_step":20,"job_xp":12}
 }

@@ -1,7 +1,7 @@
 extends AudioStreamPlayer
 
 const RATE = 24000
-const DURATIONS = {"stroke":0.46,"success":0.25,"miss":0.36,"broken":0.39,"cut":0.22,"thud":0.21,"cash":0.28}
+const DURATIONS = {"swing":0.32,"stroke":0.46,"success":0.25,"miss":0.36,"broken":0.39,"cut":0.22,"thud":0.21,"cash":0.28}
 var sounds := {}
 
 func build():
@@ -20,6 +20,8 @@ func build():
 			var rasp = n - low
 			var v = 0.0
 			match id:
+				"swing":
+					v = (low*0.5+rasp*0.06)*sin(PI*t/duration)**2
 				"stroke":
 					var speed = absf(cos(t*TAU/duration))
 					phase += TAU*(390+120*speed+35*low)/RATE

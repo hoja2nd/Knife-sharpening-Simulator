@@ -9,21 +9,28 @@ const IVORY = "fff1d5"
 const TEAL = "334b49"
 
 const DATA = preload("economy.gd").DATA
-const NAMES = ["연마 작업대","상점","개인 보관함","의뢰 게시판","칼 판매대","기술 · 토템","절삭 시험대"]
+const NAMES = ["연마 작업대","주문 컴퓨터","개인 보관함","손님","칼 판매대","택배 상자","재료 선반"]
 const LOCATIONS = [
 	Vector3(0,1.15,-2.65),Vector3(-4.87,1.25,-2.55),Vector3(-4.88,1.12,1.65),
-	Vector3(3.85,1.6,-4.84),Vector3(4.87,1.16,1.7),Vector3(0,1.3,4.6),
-	Vector3(4.87,1.18,-2.55)
+	Vector3(3.63,1.36,-2.7),Vector3(4.87,1.16,1.7),Vector3(4.64,0.25,-5.9),
+	Vector3(0,1.3,4.6)
 ]
+const DOOR = Vector3(3.85,0,-5)
+const GATE = Vector3(3.85,0,-9.4)
+var door: Node3D
+var parcel: Node3D
+var customer: Node3D
+var animation: AnimationPlayer
+var visitor_model: Node3D
+const PEOPLE = [preload("res://assets/customer.glb"),preload("res://assets/farmer.glb")]
+var client_item: Node3D
 var materials := {}
 var stations := []
 var camera: Camera3D
 var sunlight: DirectionalLight3D
 var tool: Node3D
 var stone: MeshInstance3D
-var test_item: Node3D
 var stone_wash: MeshInstance3D
-var rope_mesh: ArrayMesh
 const PROPS = {
 	"plant":preload("res://assets/potted_plant_02.glb"),
 	"stool":preload("res://assets/wooden_stool_01.glb"),
@@ -183,16 +190,28 @@ func room():
 		wall.position = wall.basis.z * (-5 if side%2 == 0 else -6)
 		if side == 0:
 			box(wall,Vector3(0,3.71,0),Vector3(width,0.58,0.14),"f6f1e8","plaster")
-			for x in [-5.25,3.8]:
-				box(wall,Vector3(x,2.15,0),Vector3(1.5 if x < 0 else 4.4,2.6,0.14),"f6f1e8","plaster")
+			for x in [-5.25,2.2,5.45]:
+				box(wall,Vector3(x,2.15,0),Vector3(1.5 if x < 0 else 1.1,2.6,0.14),"f6f1e8","plaster")
+			box(wall,Vector3(3.85,2.94,0),Vector3(2.2,1.16,0.14),"f6f1e8","plaster")
+			garden()
 			window(wall)
 		else:
 			box(wall,Vector3(0,2.45,0),Vector3(width,3.1,0.14),"f6f1e8","plaster")
-		box(wall,Vector3(0,0.5,0),Vector3(width,1,0.16),DARK)
+		if side == 0:
+			box(wall,Vector3(-1.625,0.5,0),Vector3(8.75,1,0.16),DARK)
+			box(wall,Vector3(5.475,0.5,0),Vector3(1.05,1,0.16),DARK)
+		else:
+			box(wall,Vector3(0,0.5,0),Vector3(width,1,0.16),DARK)
 		for j in int(width*2):
+			if side == 0 and j in range(17,22):
+				continue
 			box(wall,Vector3(j*0.5-width/2+0.25,0.5,0.09),Vector3(0.48,0.94,0.04),"927456","wood")
 		for y in [0.1,1.02,3.75]:
-			box(wall,Vector3(0,y,0.1),Vector3(width,0.13,0.18),DARK,"wood")
+			if side == 0 and y < 2:
+				box(wall,Vector3(-1.625,y,0.1),Vector3(8.75,0.13,0.18),DARK,"wood")
+				box(wall,Vector3(5.475,y,0.1),Vector3(1.05,0.13,0.18),DARK,"wood")
+			else:
+				box(wall,Vector3(0,y,0.1),Vector3(width,0.13,0.18),DARK,"wood")
 		for x in [-width/2+0.12,width/2-0.12]:
 			box(wall,Vector3(x,2.0,0.15),Vector3(0.22,4,0.25),DARK,"wood")
 	box(self,Vector3(0,0.006,-1.95),Vector3(3.37,0.012,2.86),"8b968c","cloth")
@@ -269,20 +288,20 @@ func setup():
 	camera.fov = 72
 	camera.near = 0.025
 	for id in LOCATIONS.size():
-		var yaw = [0,PI/2,PI/2,0,-PI/2,PI,-PI/2][id]
+		var yaw = [0,PI/2,PI/2,0,-PI/2,0,PI][id]
 		var station = group(self,LOCATIONS[id]*Vector3(1,0,1),yaw)
 		stations.append(station)
-		if id != 3:
+		if id not in [3,5]:
 			table(station,3.1 if id == 0 else 2.55,1.15 if id == 0 else 1.0)
-		if id > 0:
-			signboard(station,id,Vector3(0,2.65 if id == 3 else 2.47,-0.85 if id != 3 and id != 5 else 0))
+		if id in [1,2,4,6]:
+			signboard(station,id,Vector3(0,2.47,-0.85 if id != 6 else 0))
 	var bench = stations[0]
 	for x in [-0.86,0.86]:
 		box(bench,Vector3(x,3.42,-0.35),Vector3(0.02,1.14,0.02),DARK)
 	signboard(bench,0,Vector3(0,2.86,-0.35))
 	bench_details(bench)
 	plant(self,Vector3(-3.8,0,-4.05),1.25)
-	plant(self,Vector3(2.25,0,-4.29),0.86)
+	plant(self,Vector3(2.18,0,-4.24),0.86)
 	plant(self,Vector3(3.9,0,4.13),1.1)
 	plant(self,Vector3(-3.95,0,4.13),1.4)
 	decorate()
@@ -334,26 +353,25 @@ func bench_details(bench: Node3D):
 
 func decorate():
 	var shop = stations[1]
-	for i in 6:
-		var knife = blade(shop,DATA.knives[i])
-		knife.position = Vector3(i*0.37-0.92,1.125,0.025)
-		knife.rotation = Vector3(0.95,PI/2,0.61)
-		for z in [-0.125,0.103]:
-			box(shop,Vector3(knife.position.x,1.093-z*0.52,z+0.025),Vector3(0.086,0.112-z*1.04,0.022),DARK,"wood")
-		box(shop,Vector3(knife.position.x,1.018,0.05),Vector3(0.25,0.036,0.47),BLACK,"cloth")
-		box(shop,Vector3(knife.position.x,1.013,0.33),Vector3(0.17,0.025,0.075),IVORY)
-		var price = Label3D.new()
-		shop.add_child(price)
-		price.position = Vector3(knife.position.x,1.027,0.33)
-		price.rotation.x = -PI/2
-		price.text = "%d G" % DATA.knives[i].price
-		price.font_size = 36
-		price.pixel_size = 0.0007
-		price.modulate = Color(BLACK)
-		price.outline_size = 0
+	var pc = group(shop,Vector3(0,1,-0.17))
+	box(pc,Vector3(0,0.012,0),Vector3(0.31,0.024,0.22),BLACK,"metal")
+	box(pc,Vector3(0,0.12,-0.04),Vector3(0.065,0.23,0.055),BLACK,"metal")
+	box(pc,Vector3(0,0.34,0),Vector3(0.71,0.42,0.05),BLACK,"metal")
+	box(pc,Vector3(0,0.34,0.027),Vector3(0.672,0.374,0.01),"243f47")
+	letter(pc,Vector3(0,0.385,0.035),"공방 주문",0.071)
+	letter(pc,Vector3(0,0.29,0.035),"E    상점 열기",0.044,"dae9c8")
+	box(pc,Vector3(0,0.013,0.36),Vector3(0.46,0.026,0.135),BLACK)
 	for i in 5:
-		box(shop,Vector3(i*0.44-0.88,1.6,-0.58),Vector3(0.28,0.075,0.12),DATA.stones[i].color,"grit")
-		box(shop,Vector3(i*0.44-0.88,1.54,-0.58),Vector3(0.31,0.04,0.15),DARK,"wood")
+		for j in 15:
+			box(pc,Vector3((j-7)*0.028,0.028,0.31+i*0.024),Vector3(0.024,0.009,0.02),"5a6166")
+	ball(pc,Vector3(0.32,0.017,0.37),Vector3(0.065,0.038,0.114),BLACK)
+	box(pc,Vector3(0.74,0.2,0),Vector3(0.22,0.4,0.4),BLACK,"metal")
+	for i in 6:
+		box(pc,Vector3(0.74,0.11+i*0.019,0.203),Vector3(0.14,0.006,0.007),"151a1c")
+	prop(shop,"jug",Vector3(-0.7,1,0.1),0.9,0.8)
+	for i in 5:
+		box(shop,Vector3(i*0.44-0.88,1.6,-0.75),Vector3(0.28,0.075,0.12),DATA.stones[i].color,"grit")
+		box(shop,Vector3(i*0.44-0.88,1.54,-0.75),Vector3(0.31,0.04,0.15),DARK,"wood")
 	for y in [1.49,1.95]:
 		box(shop,Vector3(0,y,-0.7),Vector3(2.5,0.055,0.46),OAK,"wood")
 		for x in [-1.1,1.1]:
@@ -380,18 +398,9 @@ func decorate():
 		box(chest,Vector3(x,1.32,0.445),Vector3(0.06,0.42,0.03),BLACK,"metal")
 	box(chest,Vector3(0,1.39,0.47),Vector3(0.11,0.14,0.045),BRASS,"metal")
 	cyl(chest,Vector3(0,1.39,0.5),0.019,0.008,BLACK).rotation.x = PI/2
-	var board = stations[3]
-	box(board,Vector3(0,1.61,0),Vector3(2.75,1.51,0.14),DARK,"wood")
-	box(board,Vector3(0,1.61,0.08),Vector3(2.61,1.38,0.04),"bc8654","grit")
-	for i in 6:
-		var note = group(board,Vector3((i%3-1)*0.8,1.94-i/3*0.65,0.12))
-		note.rotation.z = random.randf_range(-0.07,0.07)
-		box(note,Vector3.ZERO,Vector3(0.52,0.53,0.012),IVORY)
-		ball(note,Vector3(0,0.22,0.02),Vector3.ONE*0.054,"c64730")
-		letter(note,Vector3(0,0.09,0.02),DATA.jobs[i].client,0.077,BLACK)
-		var job = DATA.jobs[i]
-		letter(note,Vector3(0,-0.036,0.02),DATA.knives[job.knife].name,0.058,DARK)
-		letter(note,Vector3(0,-0.145,0.02),"%d G" % job.pay,0.064,TEAL)
+	parcel = prop(stations[5],"box",Vector3.ZERO,1.25,0.12)
+	parcel.visible = false
+	customer = group(self,GATE)
 	var sale = stations[4]
 	register(sale)
 	prop(sale,"box",Vector3(0.64,0.22,0),1.1,-0.13)
@@ -400,43 +409,67 @@ func decorate():
 	box(sale,Vector3(0,1.05,0.08),Vector3(1.81,0.008,0.65),"7b3531","grit")
 	for i in 4:
 		cyl(sale,Vector3(0.77,1.057+i*0.008,0.25),0.036,0.008,BRASS)
-	var tech = stations[5]
-	wood_rack(tech,0.18)
-	box(tech,Vector3(0,1.035,0.05),Vector3(2.18,0.07,0.43),DARK,"wood")
-	for i in 5:
-		var figure = group(tech,Vector3(i*0.42-0.84,1.07,0.06))
-		var shade = ["7c8d81","4c6959","976244","735649","586d7a"][i]
-		cyl(figure,Vector3(0,0.02,0),0.13,0.04,BLACK,0.12)
-		cyl(figure,Vector3(0,0.06,0),0.11,0.045,BRASS,0.075)
-		var body = cyl(figure,Vector3(0,0.19,0),0.08,0.22,shade,0.06)
-		body.material_override = material(shade,0,"wood")
-		cyl(figure,Vector3(0,0.29,0),0.065,0.02,BRASS,0.07)
-		var crest = cyl(figure,Vector3(0,0.36,0),0.085,0.033,shade)
-		crest.rotation.x = PI/2
-		letter(figure,Vector3(0,0.36,0.019),DATA.totems[i].name,0.076)
-		letter(figure,Vector3(0,0.173,0.08),"%d" % DATA.totems[i].price,0.044)
+	var shelf = stations[6]
+	wood_rack(shelf,0.18)
 	for i in 3:
-		var book = group(tech,Vector3(-0.82+i*0.81,1.82,-0.17),0.04*i)
-		box(book,Vector3.ZERO,Vector3(0.5,0.57,0.02),"e4dac4")
-		letter(book,Vector3(0,0.16,0.014),DATA.skills[i*2].name,0.061,DARK)
-		for j in 5:
-			box(book,Vector3(0,0.035-j*0.042,0.012),Vector3(0.35,0.008,0.006),"998b71")
-	prop(tech,"stool",Vector3(0.72,0,0.69),1.04,-0.31)
-	wood_rack(stations[6],0.82)
+		prop(shelf,"box",Vector3(0.72-i*0.65,0.22,0),1.06,0.12*i)
 	for i in 4:
-		var item = DATA.materials[i]
-		var tag = group(stations[6],Vector3(i*0.5-0.75,1.72,-0.92))
+		var tag = group(shelf,Vector3(i*0.5-0.75,1.72,-0.17))
 		box(tag,Vector3.ZERO,Vector3(0.38,0.24,0.02),"ede2c9")
-		letter(tag,Vector3(0,0.044,0.013),item.name,0.076,BLACK)
-		letter(tag,Vector3(0,-0.046,0.013),"기준 %d" % item.need,0.054,DARK)
-	box(stations[6],Vector3(0,1.02,0),Vector3(0.78,0.045,0.55),"cda66b","wood")
-	for i in 3:
-		prop(stations[6],"apple",Vector3(0.55+i*0.105,1,-0.14),1.1,i*1.67)
-	prop(stations[6],"box",Vector3(-0.65,0.22,0),0.9,0.34)
-	prop(stations[6],"jug",Vector3(-0.78,1,-0.23),1.0,0.6)
-	for x in [-0.34,0.34]:
-		box(stations[6],Vector3(x,1.044,0),Vector3(0.008,0.002,0.48),DARK)
+		letter(tag,Vector3(0,0.044,0.013),DATA.materials[i].name,0.076,BLACK)
+		letter(tag,Vector3(0,-0.046,0.013),"기준 %d" % DATA.materials[i].need,0.054,DARK)
 
+func garden():
+	box(self,Vector3(3.66,-0.07,-7.35),Vector3(5.1,0.14,4.7),"9b9786","grit")
+	for i in 7:
+		for j in 6:
+			box(self,Vector3(1.51+i*0.72,0.006,-5.4-j*0.73),Vector3(0.705,0.02,0.713),"d0c7b3","grit")
+	for x in [1.14,6.17]:
+		for i in 9:
+			box(self,Vector3(x,0.64,-5.3-i*0.53),Vector3(0.1,1.28,0.48),OAK,"wood")
+		for y in [0.22,1.03]:
+			box(self,Vector3(x, y,-7.4),Vector3(0.14,0.11,4.8),DARK,"wood")
+	for i in 10:
+		var x = 1.39+i*0.5
+		if absf(x-3.85) > 0.9:
+			box(self,Vector3(x,0.64,-9.76),Vector3(0.47,1.28,0.1),OAK,"wood")
+	for x in [2.88,4.82]:
+		box(self,Vector3(x,1.05,-9.76),Vector3(0.15,2.1,0.15),DARK,"wood")
+	box(self,Vector3(3.85,2.08,-9.76),Vector3(2.12,0.13,0.16),DARK,"wood")
+	for pos in [Vector3(1.72,0.02,-6.25),Vector3(1.72,0.02,-8.97),Vector3(5.63,0.02,-8.78)]:
+		plant(self,pos,1.22)
+	for x in [2.7,5.0]:
+		box(self,Vector3(x,1.19,-5),Vector3(0.14,2.38,0.28),DARK,"wood")
+	box(self,Vector3(3.85,2.35,-5),Vector3(2.4,0.13,0.28),DARK,"wood")
+	door = group(self,Vector3(2.77,0,-5))
+	box(door,Vector3(1.075,0.52,0),Vector3(2.15,1.04,0.065),OAK,"wood")
+	for x in [0.04,2.11]:
+		box(door,Vector3(x,1.15,0),Vector3(0.08,2.28,0.09),DARK,"wood")
+	for y in [1.04,2.24]:
+		box(door,Vector3(1.075,y,0),Vector3(2.15,0.08,0.09),DARK,"wood")
+	box(door,Vector3(1.92,1.03,0.095),Vector3(0.037,0.24,0.09),BRASS,"metal")
+	box(self,Vector3(3.85,0.025,-5.39),Vector3(1.7,0.025,0.64),"665b4d","cloth")
+
+func build_customer(id: int):
+	if visitor_model:
+		visitor_model.free()
+	visitor_model = PEOPLE[id%PEOPLE.size()].instantiate()
+	customer.add_child(visitor_model)
+	animation = visitor_model.get_node("AnimationPlayer")
+	animation.get_animation("walk").loop_mode = Animation.LOOP_LINEAR
+	animation.play("walk")
+	var skeleton = visitor_model.get_node("Armature/Skeleton3D")
+	var attachment = BoneAttachment3D.new()
+	attachment.bone_name = "RightHand"
+	skeleton.add_child(attachment)
+	client_item = group(attachment,Vector3(0,7.0,1.5))
+	client_item.scale = Vector3.ONE*100
+	var bag = group(client_item,Vector3(0,0.12,0))
+	box(bag,Vector3.ZERO,Vector3(0.075,0.235,0.17),"836449","wood")
+	box(bag,Vector3(0,0.076,0),Vector3(0.077,0.055,0.172),"ae8d64","wood")
+	for side in [-1,1]:
+		box(bag,Vector3(0,-0.155,side*0.054),Vector3(0.012,0.081,0.018),DARK)
+	box(bag,Vector3(0,-0.192,0),Vector3(0.016,0.018,0.116),DARK)
 
 func wood_rack(parent: Node3D, depth: float):
 	for i in 10:
@@ -471,14 +504,29 @@ func register(sale: Node3D):
 
 func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 	var knife = group(parent,Vector3.ZERO)
-	var length = {"nakiri":0.19,"petty":0.13,"santoku":0.18,"chef":0.22,"yanagi":0.265,"moon":0.23}[kind.shape]
-	var width = 0.031 if kind.shape in ["petty","yanagi"] else 0.049
-	var tip = {"nakiri":0.83,"petty":0.24,"santoku":0.42,"chef":0.08,"yanagi":0.03,"moon":0.16}[kind.shape]
-	var square = kind.shape == "nakiri"
+	var length = {"nakiri":0.19,"petty":0.13,"santoku":0.18,"chef":0.22,"yanagi":0.265,"moon":0.23,"cleaver":0.22,"fillet":0.21,"tanto":0.19,"scrap":0.16,"glass":0.14,"lid":0.095}[kind.shape]
+	var width = 0.031 if kind.shape in ["petty","yanagi","fillet"] else 0.049
+	if kind.shape == "cleaver":
+		width = 0.084
+	var tip = {"nakiri":0.83,"petty":0.24,"santoku":0.42,"chef":0.08,"yanagi":0.03,"moon":0.16,"cleaver":0.89,"fillet":0.17,"tanto":0.21,"scrap":0.36,"glass":0.04,"lid":0.7}[kind.shape]
+	var square = kind.shape in ["nakiri","cleaver"]
 	var profile = [
 		Vector2(0,-0.5),Vector2(0.65,-0.5),Vector2(0.96 if square else 0.81,-0.47),
 		Vector2(1,tip-0.5),Vector2(0.984 if square else 0.87,0.44 if square else 0.2),
 		Vector2(0.7,0.47 if square else 0.39),Vector2(0.36,0.494),Vector2(0,0.5)]
+	if kind.shape == "lid":
+		cyl(knife,Vector3.ZERO,0.051,0.003,STEEL,0.051,0.46).name = "Blade"
+		cyl(knife,Vector3(0,0.002,0),0.046,0.002,"849097",0.046,0.4)
+		var tab = cyl(knife,Vector3(-0.012,0.005,0),0.016,0.004,STEEL)
+		tab.scale.x = 1.6
+		cyl(knife,Vector3(-0.024,0.008,0),0.009,0.003,BLACK)
+		return knife
+	if kind.shape == "scrap":
+		profile[2] = Vector2(0.74,-0.32)
+		profile[4] = Vector2(0.8,0.48)
+		profile[5] = Vector2(0.64,0.37)
+	if kind.shape == "glass":
+		profile = [Vector2(0,-0.1),Vector2(0.16,-0.5),Vector2(0.77,-0.35),Vector2(1,0.18),Vector2(0.37,0.49),Vector2(0.08,0.32)]
 	var steel = SurfaceTool.new()
 	steel.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for face in [-1,1]:
@@ -507,9 +555,15 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 	polish.roughness_texture = null
 	polish.roughness = 0.7
 	polish.metallic_specular = 0.21
+	if kind.shape == "glass":
+		polish.albedo_color = Color("8fc8b9")
+	elif kind.shape == "scrap":
+		polish.albedo_color = Color("a5866c")
 	var blade_mesh = mesh(knife,steel.commit(),Vector3(-length/2,0,0),polish)
 	blade_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blade_mesh.name = "Blade"
+	if kind.shape == "glass":
+		return knife
 	var grip = group(knife,Vector3(-length/2,0,-0.006))
 	var handle = CylinderMesh.new()
 	handle.top_radius = 0.012
@@ -530,64 +584,12 @@ func blade(parent: Node3D, kind: Dictionary) -> Node3D:
 func edge_point(point: Vector2, length: float, width: float, face: float) -> Vector3:
 	return Vector3(point.x*length,face*0.0015 if point.y < -0.4 else 0,point.y*width)
 
-func show_tool(kind: Dictionary, stone_color: String, cutting: bool):
+func show_tool(kind: Dictionary, stone_color: String):
 	if tool:
 		tool.free()
-	if test_item:
-		test_item.free()
 	stone.material_override = material(Color(stone_color).lightened(0.28).to_html(),0,"grit")
-	tool = blade(stations[6 if cutting else 0],kind)
-	tool.position = Vector3(0,1.26,0.065) if cutting else Vector3(0,1.106,0)
-	tool.rotation.x = 0.95 if cutting else 0.38
-	if not cutting:
-		var blade_shadow = contact(tool,Vector3(0,-0.008,0.003),0.29,0.066)
-		blade_shadow.rotation.x = -0.38
-
-func sample(id: int):
-	if test_item:
-		test_item.free()
-	test_item = group(stations[6],Vector3(0,1.045,0))
-	for side in [-1,1]:
-		var half = group(test_item,Vector3(0,0,side*0.047))
-		match id:
-			0:
-				box(half,Vector3(0,0.001,0),Vector3(0.202,0.002,0.094),IVORY)
-				for i in 5:
-					box(half,Vector3(0,0.0022,i*0.015-0.031),Vector3(0.14,0.0003,0.0016),"b5b5ae")
-			1:
-				cyl(half,Vector3(0,0.026,0),0.026,0.094,"3e7139").rotation.x = PI/2
-				var center = Vector3(0,0.026,-side*0.047)
-				cyl(half,center,0.024,0.001,"b5d47f").rotation.x = PI/2
-				for i in 3:
-					var seeds = group(half,center)
-					seeds.rotation.z = i*TAU/3
-					ball(seeds,Vector3(0,0.011,-side*0.001),Vector3(0.008,0.014,0.001),"e5ebba")
-			2:
-				half.position.z = 0
-				var apple = prop(half,"apple",Vector3.ZERO,1.18)
-				apple.get_node("Back").visible = side < 0
-				apple.get_node("Front").visible = side > 0
-			3:
-				if not rope_mesh:
-					rope_mesh = braid()
-				mesh(half,rope_mesh,Vector3(0,0.023,0),material("d4bc90",0,"cloth"))
-		contact(half,Vector3(0,0.0005,0),0.128,0.105)
-
-func braid() -> ArrayMesh:
-	var strands = SurfaceTool.new()
-	strands.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 3:
-		for step in 42:
-			for j in 8:
-				for offset in [Vector2i.ZERO,Vector2i(1,0),Vector2i.ONE,Vector2i.ZERO,Vector2i.ONE,Vector2i(0,1)]:
-					var t = (step+offset.x)/42.0
-					var twist = i*TAU/3+t*TAU*2.0
-					var turn = (j+offset.y)*TAU/8
-					var radius = 0.01+0.013*cos(turn)
-					var point = Vector3(radius*cos(twist),radius*sin(twist),t*0.094-0.047)
-					point += Vector3(-sin(twist),cos(twist),0)*0.013*sin(turn)
-					strands.set_uv(Vector2(t,turn/TAU))
-					strands.add_vertex(point)
-	strands.generate_normals()
-	strands.generate_tangents()
-	return strands.commit()
+	tool = blade(stations[0],kind)
+	tool.position = Vector3(0,1.106,0)
+	tool.rotation.x = 0.38
+	var blade_shadow = contact(tool,Vector3(0,-0.008,0.003),0.29,0.066)
+	blade_shadow.rotation.x = -0.38

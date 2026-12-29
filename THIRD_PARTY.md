@@ -30,4 +30,11 @@
 
 칼날, 받침대, 선반과 금속 부품에 사용합니다. 원본 1K JPG의 색상, OpenGL 노멀과 거칠기 맵을 512×512로 축소했습니다. 프로젝트 파일은 `assets/metal_*`입니다.
 
+## Grab3D
+
+손님 인체 모델과 보행 애니메이션은 Grab3D의 CC0 1.0 리깅 GLB입니다. 상업적 사용 및 재배포에 출처 표기 의무가 없습니다. 원본의 30만 삼각형을 약 4만 개로 줄이고 텍스처는 1024×1024로 축소했습니다. 게임에서 손에 의뢰품 가방을 추가했습니다.
+
+- [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/) — `assets/customer.glb`
+- [Farmer Woman](https://grab3d.com/models/characters/farmer-woman/) — `assets/farmer.glb`
+
 게임 효과음은 `effects.gd`에서 합성합니다. 한글 글꼴은 Windows에 설치된 맑은 고딕을 우선 사용합니다.
